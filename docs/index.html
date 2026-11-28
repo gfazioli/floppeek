@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Floppeek — Quick Look for Amiga disk images on macOS</title>
-    <meta name="description" content="Press Space on an Amiga .adf in the Finder and the disk opens as a Workbench window, every drawer listed. Free and open source, for macOS 15 and later.">
+    <title>Floppeek — Quick Look for Amiga disks, pictures and sounds</title>
+    <meta name="description" content="Press Space in the Finder on an Amiga .adf disk, an IFF picture or an 8SVX sound: it opens as a Workbench window. Free and open source, for macOS 15 and later.">
     <link rel="canonical" href="https://gfazioli.github.io/floppeek/">
     <link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/icon-180.png">
     <meta name="theme-color" content="#0055aa">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Floppeek">
-    <meta property="og:title" content="Floppeek — Quick Look for Amiga disk images">
-    <meta property="og:description" content="Press Space on an .adf in the Finder: the disk opens as a Workbench window. Free and open source, for macOS.">
+    <meta property="og:title" content="Floppeek — Quick Look for Amiga disks, pictures and sounds">
+    <meta property="og:description" content="Press Space in the Finder on an .adf disk, an IFF picture or an 8SVX sound: it opens as a Workbench window. Free and open source, for macOS.">
     <meta property="og:url" content="https://gfazioli.github.io/floppeek/">
     <meta property="og:image" content="https://gfazioli.github.io/floppeek/social.png">
     <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Floppeek",
-        "description": "Quick Look previews and Finder thumbnails for Amiga disk images (.adf) on macOS.",
+        "description": "Quick Look previews and Finder thumbnails for Amiga disk images (.adf), IFF ILBM pictures and IFF 8SVX sounds on macOS.",
         "operatingSystem": "macOS 15 or later",
         "applicationCategory": "UtilitiesApplication",
         "url": "https://gfazioli.github.io/floppeek/",
@@ -43,7 +43,7 @@
         .hero-head { display: flex; align-items: center; gap: 20px; margin-bottom: 18px; }
         .hero-head img { width: 112px; height: 112px; flex: none; }
         .hero h1 { font-weight: normal; font-size: clamp(42px, 7vw, 64px); line-height: 1; margin: 0; }
-        .hero .tagline { color: var(--orange); font-size: 24px; margin: 8px 0 0; } /* 3:1 on the blue: large text only */
+        .hero .tagline { color: var(--orange); font-size: 24px; line-height: 1.25; margin: 8px 0 0; } /* 3:1 on the blue: large text only */
         .hero p { margin: 0 0 1em; }
         .actions { display: flex; flex-wrap: wrap; gap: 14px; margin: 22px 0 14px; }
         .release-meta { color: var(--grey); font-size: 15px; margin: 0 0 18px; min-height: 1.5em; }
@@ -52,7 +52,7 @@
         .brew code::before { content: "1> "; color: var(--orange); }
         .brew button { font: 16px var(--topaz); background: var(--white); color: var(--black); border: 0; border-left: 3px solid var(--black); padding: 0 14px; cursor: pointer; }
         .brew button:hover { background: var(--orange); }
-        .hero-shot { margin-top: 6px; }
+        .hero-shot { margin: 6px 0 0; }
         .hero-shot img { width: 100%; }
 
         /* ---------- Scroller: a demo's greetings line ----------
@@ -66,7 +66,7 @@
             -webkit-background-clip: text; background-clip: text; color: transparent;
         }
         .scroller[data-loop] { white-space: nowrap; text-align: left; padding: 10px 0 14px; }
-        .scroller[data-loop] .scroller-track { display: inline-flex; animation: scroll 60s linear infinite; }
+        .scroller[data-loop] .scroller-track { display: inline-flex; animation: scroll 70s linear infinite; }
         .scroller[data-loop] .scroller-track span { padding-right: 4em; font-size: 26px; }
         @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
@@ -75,9 +75,9 @@
         .features p { margin: 0; }
 
         /* ---------- Screens ---------- */
-        .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 36px; }
-        .screens figure { margin: 0; }
-        .screens figcaption { padding: 12px 16px; background: var(--white); color: var(--black); border-top: 3px solid var(--black); font-size: 16px; }
+        .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 36px; align-items: start; }
+        figure.window { margin: 0; }
+        figure.window figcaption { padding: 12px 16px; background: var(--white); color: var(--black); border-top: 3px solid var(--black); font-size: 16px; }
 
         /* ---------- Install ---------- */
         .install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
@@ -100,14 +100,153 @@
         .release .body ul { padding-left: 1.3em; }
         .release .body code { background: #e6ebf3; color: var(--black); }
         .release ~ p { margin-top: 24px; font-size: 14px; }
+
+        /* ================================================================
+           NEW 0.2.0
+           The law for every new effect: the machine stepped. Nothing eases,
+           nothing scales, nothing slides: steps() and step-end only.
+           ================================================================ */
+        :root { --guru: #ff0000; --guru-black: #000000; --orange-lit: #ffa033; }
+
+        /* ---- Hero: a roll-call. Each word is white for 1.6 s, once, in turn (4.8 s in all, then it rests) ---- */
+        .tagline .kw { animation: kw 1.6s step-end 0.6s 1; }
+        .tagline .kw:nth-of-type(2) { animation-delay: 2.2s; }
+        .tagline .kw:nth-of-type(3) { animation-delay: 3.8s; }
+        @keyframes kw { from, to { color: var(--white); } }
+
+        /* ---- Hero: the legend under the Finder shot, one cell under each column of icons ---- */
+        figure.window figcaption.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+        .kinds a { display: block; padding: 8px 4px 9px; text-align: center; text-decoration: none; color: var(--blue); line-height: 1.2; }
+        .kinds a + a { border-left: 3px solid var(--black); }
+        .kinds b { display: block; font-weight: normal; font-size: 18px; }
+        .kinds span { display: block; font-size: 14px; color: var(--black); }
+        .kinds a:hover, .kinds a:focus-visible { background: var(--blue); color: var(--white); }
+        .kinds a:hover span, .kinds a:focus-visible span { color: var(--white); }
+        .kinds a:focus-visible { outline-offset: -5px; }
+
+        /* ---- The three screens: disks, pictures, sounds ---- */
+        .screen { border-bottom: 3px solid var(--black); scroll-margin-top: 37px; }
+        .screen-title {
+            display: flex; align-items: center; gap: 10px;
+            min-height: 34px; padding: 0 var(--gutter);
+            background: var(--white); color: var(--blue);
+            border-bottom: 3px solid var(--black);
+            font-size: 16px;
+        }
+        .screen-title svg { width: 22px; height: 22px; flex: none; shape-rendering: crispEdges; }
+        .screen-title h2 { font: inherit; margin: 0; }
+        .screen-title .exts { margin-left: auto; display: flex; gap: 6px; white-space: nowrap; }
+        .screen-title code { background: var(--blue); color: var(--white); }
+        .screen-body {
+            max-width: 1180px; margin: 0 auto;
+            padding: clamp(36px, 6vw, 72px) var(--gutter);
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+            gap: clamp(28px, 4vw, 52px); align-items: center;
+        }
+        .screen.flip .screen-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+        .screen.flip .screen-copy { order: 2; }
+        @media (max-width: 900px) {
+            .screen-body, .screen.flip .screen-body { grid-template-columns: 1fr; }
+            .screen.flip .screen-copy { order: 0; }
+        }
+        .screen-copy h3 { font-weight: normal; font-size: clamp(26px, 3.4vw, 34px); line-height: 1.15; margin: 0 0 0.5em; }
+        .screen-copy p { margin: 0 0 1em; }
+        .screen-copy .hint { color: var(--grey); font-size: 16px; }
+        .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 18px 0 0; font-size: 15px; line-height: 1.3; }
+        .tags li { padding: 2px 8px; background: var(--blue-deep); border: 2px solid; border-color: var(--black) var(--white) var(--white) var(--black); } /* recessed: a label, not a button */
+
+        /* ---- Pictures: the stepped fade the app does, and its panel, live ---- */
+        .fade .window-body { position: relative; }
+        .fade.is-armed .window-body::after {
+            content: ""; position: absolute; inset: 0 0 10.455% 0;   /* the stage only: the panel (124 of 1186 px) never fades */
+            background: var(--guru-black); opacity: 1; pointer-events: none;
+        }
+        .fade.is-armed.is-in .window-body::after { animation: fade 560ms steps(8, end) 160ms forwards; }
+        @keyframes fade { to { opacity: 0; } }
+
+        .ilbm { margin: 20px 0 0; border: 3px solid var(--black); box-shadow: 6px 6px 0 var(--black); background: var(--blue); padding: 12px 14px 14px; font-size: 16px; line-height: 1.25; }
+        .ilbm .a { display: block; color: var(--orange); }
+        .ilbm .b { display: block; min-height: 1.25em; }
+        .palette { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); height: 36px; margin-top: 10px; border: 2px solid var(--black); cursor: crosshair; touch-action: pan-y; }
+        .palette span.on { outline: 2px solid var(--white); outline-offset: -2px; position: relative; }
+        .ilbm + .hint { margin-top: 12px; }
+
+        /* ---- Sounds: the preview's window, playable ---- */
+        .sound .window-body { padding: 14px 16px 16px; font-size: 16px; line-height: 1.25; }
+        .snd-facts { margin: 0 0 12px; }
+        .snd-facts .a { display: block; color: var(--orange); }
+        .snd-facts .b { display: block; }
+        .snd-well {
+            position: relative; height: 192px; overflow: hidden;
+            /* the ground, in CSS, so the well is right before (and without) the script:
+               black under the one-shot part, the ghost dither under the repeat part */
+            background:
+                linear-gradient(var(--orange), var(--orange)) 32.83% 0 / 2px 100% no-repeat,
+                linear-gradient(90deg, var(--black) 32.83%, transparent 0),
+                repeating-conic-gradient(var(--blue) 0 25%, var(--black) 0 50%) 0 0 / 4px 4px;
+        }
+        .snd-well .wedge { position: absolute; inset: 0; }
+        .snd-well .wedge::before, .snd-well .wedge::after { content: ""; position: absolute; top: 0; bottom: 0; }
+        .snd-well .wedge::before { left: 0; width: 32.83%; background: var(--white); clip-path: polygon(0 5%, 100% 40%, 100% 60%, 0 95%); }
+        .snd-well .wedge::after { left: 32.83%; right: 0; background: var(--orange); clip-path: polygon(0 40%, 100% 40%, 100% 60%, 0 60%); }
+        .snd-well canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; }
+        .snd-well.is-live canvas { display: block; }
+        .snd-well.is-live .wedge { display: none; }
+        .snd-playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: #fff; mix-blend-mode: difference; }
+        .snd-ruler { position: relative; display: flex; justify-content: space-between; margin: 4px 0 12px; }
+        .snd-ruler .rep { position: absolute; left: calc(32.83% + 6px); color: var(--orange); }
+        .snd-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; min-height: 36px; }
+        .gad {
+            display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            height: 36px; padding: 0; font: 16px/1 var(--topaz); cursor: default;
+            border: 2px solid; border-color: var(--white) var(--black) var(--black) var(--white);
+        }
+        .gad[hidden] { display: none; }   /* .gad's display would beat the hidden attribute */
+        .gad > * { position: relative; }
+        .gad.play { width: 104px; background: var(--orange); color: var(--black); }
+        .gad.play:hover { background: var(--orange-lit); }
+        .gad.play .tri { width: 8px; height: 16px; background: currentColor; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 10px, 6px 10px, 6px 12px, 4px 12px, 4px 14px, 2px 14px, 2px 16px, 0 16px); }
+        .gad.play.is-playing { background: var(--white); }
+        .gad.play.is-playing:hover { background: var(--grey); }
+        .gad.play.is-playing .tri { width: 12px; height: 12px; clip-path: none; }
+        .gad.loop { width: 88px; background: var(--blue); color: var(--white); }
+        .gad.loop:hover { background: var(--blue-deep); }
+        .gad.loop .lamp { width: 8px; height: 8px; background: var(--black); }
+        .gad:active, .gad.loop[aria-pressed="true"] { background: var(--black); color: var(--orange); border-color: var(--black) var(--white) var(--white) var(--black); }
+        .gad:active > *, .gad.loop[aria-pressed="true"] > * { left: 2px; top: 2px; }
+        .gad.loop[aria-pressed="true"] .lamp, .gad.loop:active .lamp { background: var(--orange); }
+        .snd-time { margin-left: 8px; white-space: nowrap; }
+        .snd-meter { margin-left: auto; display: flex; gap: 2px; }
+        .snd-meter i { width: 6px; height: 16px; background: var(--black); }
+        .snd-meter i.lit { background: var(--orange); }
+        .snd-meter i.lit:nth-child(n+13) { background: var(--white); }
+        .snd-strings { display: grid; grid-template-columns: 11ch minmax(0, 1fr); margin: 14px 0 0; }
+        .snd-strings dt { color: var(--orange); }
+        .snd-strings dd { margin: 0; }
+        @media (max-width: 640px) { .snd-well { height: 128px; } }
+        @media (prefers-reduced-motion: reduce) { .snd-meter { visibility: hidden; } }
+
+        /* ---- Features: the Guru card ---- */
+        .window.guru .window-body { padding: 0; }
+        .window.guru .window-body > p { padding: clamp(14px, 2.4vw, 22px) clamp(16px, 3vw, 28px) clamp(16px, 3vw, 28px); }
+        .guru-alert { background: var(--guru-black); padding: 6px; border-bottom: 3px solid var(--black); }
+        .guru-alert div { border: 4px solid var(--guru); padding: 8px 6px 9px; color: var(--guru); text-align: center; font-size: 15px; line-height: 1.3; }
+        .guru-alert.is-armed.is-in div { animation: guru 800ms step-end 6; }
+        @keyframes guru { 0% { border-color: var(--guru); } 50%, 100% { border-color: var(--guru-black); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .tagline .kw, .guru-alert div { animation: none !important; }
+            .fade .window-body::after { content: none !important; }
+        }
     </style>
 </head>
 <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="screen-bar">
         <a class="brand" href="./"><img src="icons/icon-32.png" alt="" width="22" height="22">Floppeek</a>
-        <span class="free" aria-hidden="true">Quick Look for Amiga disks</span>
+        <span class="free" aria-hidden="true">Disks · Pictures · Sounds</span>
         <nav aria-label="Sections">
+            <a href="#disks">Previews</a>
             <a href="#features">Features</a>
             <a href="#screens">Screens</a>
             <a href="#install">Install</a>
@@ -126,10 +265,10 @@
                         <img src="icons/icon-256.png" alt="Floppeek's icon: a floppy disk with an eye on its label" width="112" height="112">
                         <div>
                             <h1 id="title">Floppeek</h1>
-                            <p class="tagline">Quick Look for Amiga disk images</p>
+                            <p class="tagline">Quick Look for Amiga <span class="kw">disks</span>, <span class="kw">pictures</span> and <span class="kw">sounds</span></p>
                         </div>
                     </div>
-                    <p>Press Space on an <code>.adf</code> in the Finder and the disk opens as a Workbench window, every drawer listed. In the Finder, each disk becomes a floppy with its name on the label.</p>
+                    <p>Press Space in the Finder on an <code>.adf</code> disk, an IFF picture or an 8SVX sound. The disk opens as a Workbench window, the picture fills its own screen, the sound waits for you to press Play.</p>
                     <div class="actions">
                         <a class="button" id="download" href="https://github.com/gfazioli/floppeek/releases/latest">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>
@@ -147,31 +286,140 @@
                     </div>
                 </div>
             </div>
-            <div class="window shot hero-shot">
-                <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Amiga Disks</span><span class="drag"></span><span class="gadget depth"></span></div>
+            <figure class="window shot hero-shot">
+                <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Amiga Files</span><span class="drag"></span><span class="gadget depth"></span></div>
                 <div class="window-body">
-                    <img src="screenshots/finder.png" fetchpriority="high" alt="A Finder window of six Amiga disk images, each shown as a blue floppy with its volume name on the label" width="1240" height="940">
+                    <img src="screenshots/finder.png" fetchpriority="high" alt="A Finder window of six Amiga files: two disk images shown as blue floppies with their names on the labels, two IFF pictures of a sunset shown as the pictures with a strip of their palette, two 8SVX sounds shown as small windows with their waves and lengths" width="1240" height="940">
                 </div>
-            </div>
+                <figcaption class="kinds">
+                    <a href="#disks"><b>Disks</b><span>.adf</span></a>
+                    <a href="#pictures"><b>Pictures</b><span>.iff .ilbm .lbm</span></a>
+                    <a href="#sounds"><b>Sounds</b><span>.8svx .svx .iff</span></a>
+                </figcaption>
+            </figure>
         </section>
 
         <div class="copper" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <div class="scroller" aria-hidden="true">
             <div class="scroller-track">
-                <span>FLOPPEEK ... PRESS SPACE ON ANY .ADF IN THE FINDER ... OFS AND FFS, DOUBLE AND HIGH DENSITY, GAMES AND DEMOS TOO ... FREE AND OPEN SOURCE ... GREETINGS TO EVERYONE WHO STILL KEEPS A BOX OF DISKS ... COMING NEXT: IFF PICTURES, TRACKER MODULES, COMMODORE 64 ...</span>
+                <span>FLOPPEEK ... PRESS SPACE ON AN .ADF, AN IFF PICTURE OR AN 8SVX SOUND ... DISKS OPEN AS WORKBENCH WINDOWS, GAMES AND DEMOS TOO ... PICTURES FILL THEIR OWN SCREEN, HAM AND HALF-BRITE INCLUDED ... SOUNDS WAIT FOR PLAY ... FREE AND OPEN SOURCE ... GREETINGS TO EVERYONE WHO STILL KEEPS A BOX OF DISKS ...</span>
             </div>
         </div>
+
+                <section class="screen" id="disks" aria-labelledby="disks-title">
+            <div class="screen-title">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#000022"/><rect x="1" y="1" width="14" height="14" fill="#0055aa"/><rect x="5" y="1" width="7" height="5" fill="#cdd3dd"/><rect x="9" y="2" width="2" height="3" fill="#000022"/><rect x="3" y="8" width="10" height="7" fill="#fff"/><rect x="3" y="8" width="10" height="2" fill="#ff8800"/></svg>
+                <h2 id="disks-title">Disks</h2>
+                <span class="exts"><code>.adf</code></span>
+                <span class="gadget depth" aria-hidden="true"></span>
+            </div>
+            <div class="screen-body">
+                <div class="screen-copy">
+                    <h3>A disk opens as a Workbench window</h3>
+                    <p>Every drawer and file, with sizes, protection bits, dates and comments, the way AmigaDOS <code>List</code> prints them, and how full the disk is.</p>
+                    <ul class="tags" aria-label="Disks it reads">
+                        <li>OFS</li><li>FFS</li><li>double density</li><li>high density</li><li>boot blocks</li>
+                    </ul>
+                </div>
+                <figure class="window shot">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Work Disk.adf</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <img src="screenshots/preview-work-disk.png" alt="The preview of a disk: a Workbench window listing every drawer with sizes, protection bits, dates and comments" width="1500" height="1094" loading="lazy">
+                    </div>
+                    <figcaption>A disk with a file system: every drawer listed.</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section class="screen flip" id="pictures" aria-labelledby="pictures-title">
+            <div class="screen-title">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#000022"/><rect x="1" y="1" width="14" height="10" fill="#a460e4"/><rect x="5" y="3" width="10" height="8" fill="#c343dc"/><rect x="8" y="6" width="5" height="5" fill="#e325d4"/><rect x="1" y="8" width="3" height="3" fill="#7191f3"/><rect x="1" y="12" width="2" height="3" fill="#a460e4"/><rect x="3" y="12" width="2" height="3" fill="#7191f3"/><rect x="5" y="12" width="2" height="3" fill="#c343dc"/><rect x="7" y="12" width="2" height="3" fill="#36cc2f"/><rect x="9" y="12" width="2" height="3" fill="#e325d4"/><rect x="11" y="12" width="2" height="3" fill="#ff8800"/><rect x="13" y="12" width="2" height="3" fill="#fff"/></svg>
+                <h2 id="pictures-title">Pictures</h2>
+                <span class="exts"><code>.iff</code><code>.ilbm</code><code>.lbm</code></span>
+                <span class="gadget depth" aria-hidden="true"></span>
+            </div>
+            <div class="screen-body">
+                <div class="screen-copy">
+                    <h3>A picture fills its own screen</h3>
+                    <p>On its border colour, pixel for pixel, at the shape it had on the monitor: a hires picture is not squashed. Underneath, a Workbench panel says its size, colours, screen mode and compression, and shows its palette.</p>
+                    <div class="ilbm">
+                        <span class="a">640 × 256 · 16 colours · hires</span>
+                        <span class="b" id="swatch-readout">ByteRun1 · 4 bitplanes · pixels 1:2</span>
+                        <div class="palette" id="palette" role="slider" tabindex="0" aria-label="The picture's palette. Arrow keys read a colour" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0" aria-valuetext="colour 0, #10072C">
+                            <span style="background:#10072C"></span><span style="background:#1D093A"></span><span style="background:#220B3E"></span><span style="background:#291147"></span><span style="background:#381356"></span><span style="background:#601A60"></span><span style="background:#FDB15F"></span><span style="background:#B53862"></span><span style="background:#EC658C"></span><span style="background:#1B0932"></span><span style="background:#0F0620"></span><span style="background:#882B99"></span><span style="background:#120525"></span><span style="background:#B83A9E"></span><span style="background:#18062E"></span><span style="background:#1D0736"></span>
+                        </div>
+                    </div>
+                    <p class="hint">That panel, live: point at a colour to read its value.</p>
+                    <ul class="tags" aria-label="Pictures it reads">
+                        <li>2 to 256 colours</li><li>Extra Half-Brite</li><li>HAM6</li><li>HAM8</li><li>24-bit</li><li>Deluxe Paint PBM</li>
+                    </ul>
+                </div>
+                <figure class="window shot fade" data-reveal>
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Sunset hires.iff</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <img src="screenshots/preview-picture-hires.png" alt="The preview of a hires picture, 640 by 256 in 16 colours: a sunset over mountains and a grid floor, drawn as tall as it was on the monitor, and a Workbench panel under it with the picture's size, colours, screen mode, compression and palette" width="1500" height="1186" loading="lazy">
+                    </div>
+                    <figcaption>A hires picture, 640 × 256: as tall as it was on the monitor.</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section class="screen" id="sounds" aria-labelledby="sounds-title">
+            <div class="screen-title">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="#000022"/><rect x="1" y="1" width="14" height="3" fill="#ff8800"/><rect x="2" y="6" width="1" height="8" fill="#fff"/><rect x="3" y="7" width="2" height="6" fill="#fff"/><rect x="5" y="8" width="2" height="4" fill="#fff"/><rect x="7" y="8" width="3" height="4" fill="#ff8800"/><rect x="10" y="9" width="2" height="2" fill="#ff8800"/><rect x="12" y="9" width="2" height="1" fill="#ff8800"/></svg>
+                <h2 id="sounds-title">Sounds</h2>
+                <span class="exts"><code>.8svx</code><code>.svx</code><code>.iff</code></span>
+                <span class="gadget depth" aria-hidden="true"></span>
+            </div>
+            <div class="screen-body">
+                <div class="screen-copy">
+                    <h3>A sound waits for Play</h3>
+                    <p>A Workbench window with the waveform, the part that loops in orange over a blue and black dither, Play and Loop gadgets, a playhead and a level meter. With them, the rate and the length, and the file's author, copyright and notes.</p>
+                    <p class="hint">Nothing plays until you press Play. That goes for this page too.</p>
+                    <ul class="tags" aria-label="What it shows of a sound">
+                        <li>rate</li><li>length</li><li>one-shot</li><li>repeat</li><li>author</li><li>copyright</li><li>notes</li>
+                    </ul>
+                </div>
+                <figure class="window sound" id="sound-demo">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Pluck</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <p class="snd-facts"><span class="a">22,050 Hz · mono · 1.80 s · loops</span><span class="b">39,600 samples · one-shot 13,000 · repeat 26,600 · uncompressed</span></p>
+                        <div class="snd-well" id="snd-well" role="img" aria-label="Waveform, 1.80 seconds, repeat part from 0.59 seconds">
+                            <span class="wedge"></span>
+                            <canvas id="snd-canvas"></canvas>
+                            <span class="snd-playhead" id="snd-playhead" hidden></span>
+                        </div>
+                        <div class="snd-ruler" aria-hidden="true"><span>0</span><span class="rep">repeat</span><span>1.80 s</span></div>
+                        <div class="snd-controls">
+                            <button type="button" class="gad play" id="snd-play" hidden><span class="tri" aria-hidden="true"></span><span id="snd-play-label">Play</span></button>
+                            <button type="button" class="gad loop" id="snd-loop" aria-pressed="false" hidden><span class="lamp" aria-hidden="true"></span><span>Loop</span></button>
+                            <span class="snd-time" id="snd-time">0.00 / 1.80 s</span>
+                            <span class="snd-meter" id="snd-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        </div>
+                        <dl class="snd-strings">
+                            <dt>Author</dt><dd>This page</dd>
+                            <dt>Note</dt><dd>A pluck made in your browser, not a file: the orange part repeats while Loop is on.</dd>
+                        </dl>
+                    </div>
+                    <figcaption>A replica of the preview, made by this page.</figcaption>
+                </figure>
+            </div>
+        </section>
 
         <section class="section" id="features" aria-labelledby="features-title">
             <h2 id="features-title">What it does</h2>
             <div class="features">
                 <div class="window">
-                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Preview</span><span class="drag"></span><span class="gadget depth"></span></div>
-                    <div class="window-body"><p>Every drawer and file, with sizes, protection bits, dates and comments, the way AmigaDOS <code>List</code> prints them, and how full the disk is.</p></div>
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Icons</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body"><p>In the Finder a disk is a 3.5" floppy with the volume's name on its label, a picture is the picture with a strip of its palette, a sound is a small window with its wave and its length.</p></div>
                 </div>
                 <div class="window">
-                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Icons</span><span class="drag"></span><span class="gadget depth"></span></div>
-                    <div class="window-body"><p>In the Finder each <code>.adf</code> becomes a 3.5" floppy with the volume's name on its label, so a folder of disks reads like a disk box.</p></div>
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Every Amiga mode</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body"><p>Pictures of 2 to 256 colours, Extra Half-Brite, HAM6 and HAM8, 24-bit, and Deluxe Paint's PBM, compressed or not.</p></div>
+                </div>
+                <div class="window">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Play and Loop</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body"><p>The part of a sound that loops is drawn apart. Play it, and with Loop on hold the note as an Amiga instrument would.</p></div>
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Games and demos</span><span class="drag"></span><span class="gadget depth"></span></div>
@@ -182,8 +430,19 @@
                     <div class="window-body"><p>The Old and the Fast File System, double and high density disks, and dumps of up to 84 cylinders.</p></div>
                 </div>
                 <div class="window">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">By its contents</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body"><p>A file is recognised by what is in it, not by its name: a sound saved as <code>.iff</code> plays.</p></div>
+                </div>
+                <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Damaged disks</span><span class="drag"></span><span class="gadget depth"></span></div>
                     <div class="window-body"><p>Floppeek never trusts a pointer on the disk: loops, blocks outside the disk and bad checksums are listed under what can still be read.</p></div>
+                </div>
+                <div class="window guru">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Broken files</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <div class="guru-alert" data-reveal aria-hidden="true"><div>Unknown compression (7).<br>This picture cannot be drawn.<br>Guru Meditation #494C424D.0000009A</div></div>
+                        <p>A picture or a sound that cannot be shown gets a Guru Meditation with a real number and the chunk at fault, over its chunk listing. Its icon is a red Guru tile.</p>
+                    </div>
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Offline</span><span class="drag"></span><span class="gadget depth"></span></div>
@@ -196,11 +455,18 @@
             <h2 id="screens-title">See it</h2>
             <div class="screens">
                 <figure class="window shot">
-                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Work Disk.adf</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Sunset.iff</span><span class="drag"></span><span class="gadget depth"></span></div>
                     <div class="window-body">
-                        <img src="screenshots/preview-work-disk.png" alt="The preview of a disk: a Workbench window listing every drawer with sizes, protection bits, dates and comments" width="1500" height="1094" loading="lazy">
+                        <img src="screenshots/preview-picture.png" alt="The preview of a lores picture, 320 by 256 in 31 colours: a sunset in the middle of its dark border colour, and a Workbench panel under it with its size, colours, screen mode, compression and palette" width="1500" height="1186" loading="lazy">
                     </div>
-                    <figcaption>A disk with a file system: every drawer listed.</figcaption>
+                    <figcaption>A lores picture on its border colour, its palette underneath.</figcaption>
+                </figure>
+                <figure class="window shot">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Pluck Chord.8svx</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <img src="screenshots/preview-sound.png" alt="The preview of a sound: a Workbench window with its waveform, the looping part in orange over a blue and black dither, Play and Loop gadgets, a level meter, and the sound's author and note" width="1500" height="830" loading="lazy">
+                    </div>
+                    <figcaption>A sound in Quick Look: the wave, Play and Loop, its notes.</figcaption>
                 </figure>
                 <figure class="window shot">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Starfield Demo.adf</span><span class="drag"></span><span class="gadget depth"></span></div>
@@ -208,6 +474,13 @@
                         <img src="screenshots/preview-demo.png" alt="The preview of a demo disk with no file system: its boot block in hex, with the text it carries" width="1500" height="1094" loading="lazy">
                     </div>
                     <figcaption>A demo with its own loader: the boot block.</figcaption>
+                </figure>
+                <figure class="window shot">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Broken.iff</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <img src="screenshots/preview-guru.png" alt="The preview of a broken picture: a red Guru Meditation alert with its number, over a Workbench window listing the file's chunks, the one at fault in orange" width="1500" height="1094" loading="lazy">
+                    </div>
+                    <figcaption>A broken picture: a Guru Meditation over its chunks.</figcaption>
                 </figure>
             </div>
         </section>
@@ -218,7 +491,7 @@
                 <ol class="steps">
                     <li><strong>Download</strong> the DMG with the button above, open it and drag Floppeek onto Applications. It is signed and notarized by Apple. Or use Homebrew.</li>
                     <li><strong>Open Floppeek once.</strong> That registers its two extensions with macOS; the window says what to do and you can close it. Nothing keeps running.</li>
-                    <li><strong>Press Space on an <code>.adf</code></strong> in the Finder. In icon view, every disk is already a floppy.</li>
+                    <li><strong>Press Space on a disk, a picture or a sound</strong> in the Finder. In icon view, every disk is already a floppy, every picture its own image, every sound a small window.</li>
                     <li><strong>Nothing happens?</strong> Turn Floppeek on in System Settings › General › Login Items &amp; Extensions › Quick Look, or reset Quick Look with <code>qlmanage -r</code> and relaunch the Finder.</li>
                 </ol>
                 <div class="window shell">
