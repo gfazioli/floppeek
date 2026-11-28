@@ -29,6 +29,8 @@
 			<key>QLSupportedContentTypes</key>
 			<array>
 				<string>public.retro.adf</string>
+				<string>com.theblifemovement.amiga-iff-image</string>
+				<string>com.gfazioli.floppeek.8svx</string>
 			</array>
 			<key>QLThumbnailMinimumDimension</key>
 			<integer>16</integer>

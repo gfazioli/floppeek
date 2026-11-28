@@ -318,3 +318,36 @@ struct IFFTests {
         }
     }
 }
+
+/// Quick Look hands over a file by its type, which comes from its name; what it is
+/// comes from its bytes.
+struct AmigaFileTests {
+    static func copy(_ name: String, _ ext: String, folder: String, as newName: String) throws -> URL {
+        let source = try IFFTests.fixture(name, ext, folder)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let target = directory.appendingPathComponent(newName)
+        try FileManager.default.copyItem(at: source, to: target)
+        return target
+    }
+
+    @Test func theBytesDecideNotTheName() throws {
+        guard case .sound(let sound) = try AmigaFile(url: Self.copy("mono", "8svx", folder: "8svx", as: "bass.iff")) else {
+            Issue.record("an 8SVX named .iff is a sound"); return
+        }
+        #expect(sound.rate == 8363)
+        guard case .picture(let picture) = try AmigaFile(url: Self.copy("pbm-8bit", "iff", folder: "iff", as: "TITLE.LBM")) else {
+            Issue.record("a PBM is a picture"); return
+        }
+        #expect(picture.mode == .chunky)
+        guard case .disk = try AmigaFile(url: Self.copy("ffs", "adf", folder: ".", as: "game.iff")) else {
+            Issue.record("a disk image is a disk, whatever it is called"); return
+        }
+    }
+
+    @Test func otherIFFFormsAreNotOurs() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iff")
+        try IFFTests.form("AIFF", [("COMM", [UInt8](repeating: 0, count: 18))]).write(to: url)
+        #expect(throws: IFFError.unsupportedType("AIFF")) { try AmigaFile(url: url) }
+    }
+}

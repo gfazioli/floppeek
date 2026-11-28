@@ -37,9 +37,54 @@
 	  apps already use (vAmiga and ADF.inder export it), so Floppeek imports the
 	  same one: whichever of them is installed, an .adf has one type, and the
 	  extensions below follow it. Conforms to public.data only, as vAmiga declares it.
+	  IFF pictures the same way: com.theblifemovement.amiga-iff-image is what
+	  PixDeluxe and IFFViewer export (without .pbm here, which is netpbm's bitmap).
+	  Nobody names 8SVX, so that identifier is Floppeek's own, exported below. An
+	  .iff holding a sound is typed as a picture by its name; the extensions read
+	  the FORM type, not the name.
 	-->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.gfazioli.floppeek.8svx</string>
+			<key>UTTypeDescription</key>
+			<string>Amiga 8SVX Sound</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>8svx</string>
+					<string>svx</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.theblifemovement.amiga-iff-image</string>
+			<key>UTTypeDescription</key>
+			<string>Amiga IFF Picture</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>iff</string>
+					<string>ilbm</string>
+					<string>lbm</string>
+				</array>
+			</dict>
+		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>public.retro.adf</string>
