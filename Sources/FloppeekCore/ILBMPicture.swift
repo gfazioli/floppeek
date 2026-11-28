@@ -45,10 +45,17 @@ public struct ILBMPicture: Sendable {
     public let hires: Bool
     public let superHires: Bool
     public let interlaced: Bool
-    /// One pixel's width over its height, rounded to the Amiga's 1:4 … 4:1 steps
-    /// when it is near one: a hires picture without interlace has pixels half as wide
-    /// as they are tall, and shown square it looks stretched sideways.
-    public let pixelAspect: Double
+    /// Whether the picture names its screen mode (`CAMG`); the mode word and the
+    /// screen units come from it.
+    public let hasScreenMode: Bool
+    /// One stored pixel in screen units, a unit being a hires interlaced pixel: lores
+    /// 2 × 2, hires 1 × 2, super-hires 0.5 × 2, halved in height when interlaced. So
+    /// every full-screen picture of one video standard has one size, as each filled
+    /// the same monitor, and a hires picture is not shown squashed. Without a mode, 1 × 1,
+    /// or the header's aspect when it is plainly tall (1 × 2) or wide (2 × 1).
+    public let units: (x: Double, y: Double)
+    /// Rows decoded from the file; the rest, when the body ends early, are black.
+    public let rowsRead: Int
     /// Some pixels are transparent (a mask plane, or a transparent colour).
     public let hasTransparency: Bool
     /// Active colour cycles over an indexed palette; empty otherwise.
@@ -73,21 +80,33 @@ public struct ILBMPicture: Sendable {
         case "PBM ": chunky = true
         default: throw IFFError.unsupportedType(form.type)
         }
-        guard let header = form.chunk("BMHD").map({ [UInt8]($0) }), header.count >= 20 else {
-            throw IFFError.unreadable("No picture header (BMHD).")
+        let cannot = "This picture cannot be drawn."
+        guard let headerData = form.chunk("BMHD") else {
+            throw IFFError.unreadable(IFFFault("No BMHD chunk.", "The picture has no header.", comment: "no BMHD chunk"))
+        }
+        let header = [UInt8](headerData)
+        guard header.count >= 20 else {
+            throw IFFError.unreadable(IFFFault("A short BMHD chunk.", "The picture has no header.",
+                                               chunk: "BMHD", comment: "\(header.count) bytes, 20 expected"))
         }
         let width = Int(be16(header, 0)), height = Int(be16(header, 2))
         let planes = Int(header[8]), masking = header[9], compressionByte = header[10]
         let transparentIndex = Int(be16(header, 12))
-        guard width > 0, height > 0 else { throw IFFError.unreadable("The picture is \(width) × \(height) pixels.") }
+        guard width > 0, height > 0 else {
+            throw IFFError.unreadable(IFFFault("\(width) × \(height) pixels.", cannot,
+                                               chunk: "BMHD", comment: "\(width) × \(height) pixels"))
+        }
         guard width * height <= Self.maxPixels else {
-            throw IFFError.unreadable("\(width) × \(height) pixels is larger than any Amiga picture.")
+            throw IFFError.unreadable(IFFFault("\(width) × \(height) pixels.", "No Amiga drew a picture this large.",
+                                               chunk: "BMHD", comment: "\(width) × \(height) pixels"))
         }
         let compression: Compression
         switch compressionByte {
         case 0: compression = .none
         case 1: compression = .byteRun1
-        default: throw IFFError.unreadable("Compression \(compressionByte) is not one Floppeek reads.")
+        default:
+            throw IFFError.unreadable(IFFFault("Unknown compression (\(compressionByte)).", cannot,
+                                               chunk: "BODY", comment: "unknown compression (\(compressionByte))"))
         }
 
         let camg = form.chunk("CAMG").map { be32([UInt8]($0), 0) }
@@ -97,7 +116,10 @@ public struct ILBMPicture: Sendable {
 
         let mode: Mode
         if chunky {
-            guard planes == 8 else { throw IFFError.unreadable("A PBM picture with \(planes) bits a pixel.") }
+            guard planes == 8 else {
+                throw IFFError.unreadable(IFFFault("\(planes) bits a pixel.", "This depth cannot be drawn.",
+                                                   chunk: "BMHD", comment: "\(planes) bits a pixel"))
+            }
             mode = .chunky
         } else if modes & 0x0800 != 0 && (5 ... 8).contains(planes) {
             mode = .ham(planes: planes)
@@ -110,9 +132,11 @@ public struct ILBMPicture: Sendable {
         } else if planes == 24 || planes == 32 {
             mode = .trueColor
         } else if form.chunk("DCOL") != nil {
-            throw IFFError.unreadable("Direct-colour pictures (DCOL) are not read yet.")
+            throw IFFError.unreadable(IFFFault("Direct colour, \(planes) bitplanes.", "This depth cannot be drawn.",
+                                               chunk: "DCOL", comment: "direct colour"))
         } else {
-            throw IFFError.unreadable("A picture with \(planes) planes.")
+            throw IFFError.unreadable(IFFFault("\(planes) bitplanes.", "This depth cannot be drawn.",
+                                               chunk: "BMHD", comment: "\(planes) bitplanes"))
         }
         if palette.isEmpty, mode != .trueColor {
             problems.append("No palette (CMAP): shown in greys.")
@@ -128,21 +152,33 @@ public struct ILBMPicture: Sendable {
         let rowBytes = chunky ? (compression == .byteRun1 ? width : width + (width & 1)) : (width + 15) / 16 * 2
         let planesPerRow = chunky ? 1 : planes + (hasMaskPlane ? 1 : 0)
         let expected = rowBytes * planesPerRow * height
-        guard let packed = form.chunk("BODY") else { throw IFFError.unreadable("No picture data (BODY).") }
-        let body: [UInt8]
-        let short: Bool
+        guard let packed = form.chunk("BODY") else {
+            throw IFFError.unreadable(IFFFault("No BODY chunk.", "The picture has no pixels.", comment: "no BODY chunk"))
+        }
+        let rowSize = rowBytes * planesPerRow
+        var body: [UInt8]
+        let rowsRead: Int
         switch compression {
         case .none:
-            var raw = [UInt8](packed.prefix(expected))
-            short = raw.count < expected
-            if short { raw += repeatElement(0, count: expected - raw.count) }
-            body = raw
+            body = [UInt8](packed.prefix(expected))
+            rowsRead = body.count / rowSize
         case .byteRun1 where chunky:
-            (body, short) = Self.unpackByteRun1Rows([UInt8](packed), rowLength: rowBytes, rows: height)
+            (body, rowsRead) = Self.unpackByteRun1Rows([UInt8](packed), rowLength: rowBytes, rows: height)
         case .byteRun1:
-            (body, short) = Self.unpackByteRun1([UInt8](packed), count: expected)
+            let produced: Int
+            (body, produced) = Self.unpackByteRun1([UInt8](packed), count: expected)
+            rowsRead = produced / rowSize
         }
-        if short || form.truncated { problems.append("The picture data ends early: the rest is black.") }
+        if body.count < expected { body += repeatElement(0, count: expected - body.count) }
+        if rowsRead == 0 {
+            let chunk = form.chunks.first { $0.id == "BODY" }
+            if let chunk, chunk.isTruncated {
+                throw IFFError.unreadable(IFFFault("A chunk runs past the end of the file.", "Nothing after it can be read.",
+                                                   chunk: "BODY", comment: "\(chunk.declaredLength) bytes declared, \(chunk.data.count) in the file"))
+            }
+            throw IFFError.unreadable(IFFFault("The picture data ends early.", "Not one row could be read.",
+                                               chunk: "BODY", comment: "ends before the first row"))
+        }
 
         // Index or packed value of every pixel, then its colour.
         var rgba = [UInt8](repeating: 255, count: width * height * 4)
@@ -233,7 +269,9 @@ public struct ILBMPicture: Sendable {
         self.hires = modes & 0x8000 != 0
         self.superHires = modes & 0x0020 != 0
         self.interlaced = modes & 0x0004 != 0
-        self.pixelAspect = Self.aspect(header: header, camg: camg)
+        self.hasScreenMode = camg != nil
+        self.units = Self.units(header: header, camg: camg, trueColor: mode == .trueColor)
+        self.rowsRead = min(rowsRead, height)
         self.hasTransparency = transparent
         self.cycles = mode == .indexed || mode == .chunky || mode == .extraHalfBrite
             ? form.all("CRNG").compactMap { Self.cycle($0, paletteCount: palette.count) } : []
@@ -243,10 +281,9 @@ public struct ILBMPicture: Sendable {
 
     /// The size the picture is shown at, in pixels, with its pixel aspect applied:
     /// a 640 × 256 hires picture is shown 640 × 512.
-    public var displaySize: (width: Int, height: Int) {
-        pixelAspect < 1
-            ? (width, Int((Double(height) / pixelAspect).rounded()))
-            : (Int((Double(width) * pixelAspect).rounded()), height)
+    /// The picture's size in screen units: a 640 × 256 hires picture is 640 × 512.
+    public var unitSize: (width: Double, height: Double) {
+        (Double(width) * units.x, Double(height) * units.y)
     }
 
     /// How many colours the picture can show: what its mode allows, not how many
@@ -284,9 +321,9 @@ public struct ILBMPicture: Sendable {
 
     /// ByteRun1, the IFF run-length code: a signed count byte n, then n + 1 bytes to
     /// copy (n ≥ 0) or one byte to repeat 1 - n times (n < 0; -128 is nothing). Runs
-    /// may cross rows, as many writers let them. Returns `count` bytes, padded with
-    /// zeros when the input ends first, and whether it did.
-    static func unpackByteRun1(_ source: [UInt8], count: Int) -> ([UInt8], Bool) {
+    /// may cross rows, as many writers let them. Returns up to `count` bytes and how
+    /// many there are: fewer when the input ends first.
+    static func unpackByteRun1(_ source: [UInt8], count: Int) -> ([UInt8], Int) {
         var out = [UInt8]()
         out.reserveCapacity(count)
         var i = 0
@@ -302,18 +339,19 @@ public struct ILBMPicture: Sendable {
                 i += 1
             }
         }
-        let short = out.count < count
-        if short { out += repeatElement(0, count: count - out.count) }
-        return (out, short)
+        return (out, out.count)
     }
 
     /// ByteRun1 one row at a time, each row compressed on its own: a run longer than
     /// what is left of the row fills it and its overflow is skipped, so a pad byte
-    /// compressed into the row's last run does not shift the next row.
-    static func unpackByteRun1Rows(_ source: [UInt8], rowLength: Int, rows: Int) -> ([UInt8], Bool) {
+    /// compressed into the row's last run does not shift the next row. Returns the
+    /// rows, zero-filled from the first one the input could not finish, and how many
+    /// it finished.
+    static func unpackByteRun1Rows(_ source: [UInt8], rowLength: Int, rows: Int) -> ([UInt8], Int) {
         var out = [UInt8]()
         out.reserveCapacity(rowLength * rows)
         var i = 0
+        var complete = 0
         var ranOut = false
         for _ in 0 ..< rows {
             var filled = 0
@@ -335,26 +373,25 @@ public struct ILBMPicture: Sendable {
             if filled < rowLength {
                 ranOut = true
                 out += repeatElement(0, count: rowLength - filled)
+            } else if !ranOut {
+                complete += 1
             }
         }
-        return (out, ranOut)
+        return (out, complete)
     }
 
-    /// The pixel aspect: from `CAMG` when there is one (the screen mode is what the
-    /// painter saw), else from the header's `xAspect:yAspect`, snapped to 1:4 … 4:1
-    /// within 20 %: 10:11 is a square pixel to anyone looking.
-    static func aspect(header: [UInt8], camg: UInt32?) -> Double {
-        var ratio = 1.0
-        if let camg {
-            if camg & 0x8000 != 0 { ratio /= 2 }
-            if camg & 0x0020 != 0 { ratio /= 4 }
-            if camg & 0x0004 != 0 { ratio *= 2 }
-        } else if header[14] > 0, header[15] > 0 {
-            ratio = Double(header[14]) / Double(header[15])
+    /// One stored pixel in screen units (see `units`): from the `CAMG` mode bits
+    /// (HIRES 0x8000, SUPERHIRES 0x0020, LACE 0x0004); without a mode, or for 24-bit,
+    /// square unless the header's xAspect:yAspect is at most 0.6 (tall) or at least
+    /// 1.6 (wide).
+    static func units(header: [UInt8], camg: UInt32?, trueColor: Bool) -> (x: Double, y: Double) {
+        if let camg, !trueColor {
+            let x = camg & 0x0020 != 0 ? 0.5 : camg & 0x8000 != 0 ? 1.0 : 2.0
+            return (x, camg & 0x0004 != 0 ? 1 : 2)
         }
-        guard (0.2 ... 5).contains(ratio) else { return 1 }
-        for step in [0.25, 0.5, 1, 2, 4] where abs(ratio / step - 1) <= 0.2 { return step }
-        return ratio
+        guard header[14] > 0, header[15] > 0 else { return (1, 1) }
+        let ratio = Double(header[14]) / Double(header[15])
+        return ratio <= 0.6 ? (1, 2) : ratio >= 1.6 ? (2, 1) : (1, 1)
     }
 
     /// One `CRNG`: rate (16384 = 60 steps a second), flags (bit 0 active, bit 1

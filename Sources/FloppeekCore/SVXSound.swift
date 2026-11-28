@@ -25,6 +25,9 @@ public struct SVXSound: Sendable {
     public let copyright: String?
     public let annotations: [String]
     public let problems: [String]
+    /// The samples the header promises for the first octave: more than `sampleCount`
+    /// when the body ends early, so the waveform shows where the sound is cut.
+    public let promisedSamples: Int
 
     /// No Amiga sample is this long; a lying header must not make an extension
     /// allocate what it asks for. 16 M samples is ten minutes at 28 kHz.
@@ -36,23 +39,33 @@ public struct SVXSound: Sendable {
 
     public init(form: IFFForm) throws {
         guard form.type == "8SVX" else { throw IFFError.unsupportedType(form.type) }
-        guard let header = form.chunk("VHDR").map({ [UInt8]($0) }), header.count >= 20 else {
-            throw IFFError.unreadable("No sound header (VHDR).")
+        let cannot = "This sound cannot be played."
+        guard let headerData = form.chunk("VHDR") else {
+            throw IFFError.unreadable(IFFFault("No VHDR chunk.", "The sound has no header.", comment: "no VHDR chunk"))
+        }
+        let header = [UInt8](headerData)
+        guard header.count >= 20 else {
+            throw IFFError.unreadable(IFFFault("A short VHDR chunk.", "The sound has no header.",
+                                               chunk: "VHDR", comment: "\(header.count) bytes, 20 expected"))
         }
         let oneShotHi = Int(be32(header, 0)), repeatHi = Int(be32(header, 4))
         let rate = Int(be16(header, 12))
         let octaves = max(1, Int(header[14]))
         let compressionByte = header[15]
         let volumeFixed = Int(Int32(bitPattern: be32(header, 16)))
-        guard rate > 0 else { throw IFFError.unreadable("The sound has no sample rate.") }
+        guard rate > 0 else {
+            throw IFFError.unreadable(IFFFault("No sample rate.", cannot, chunk: "VHDR", comment: "0 samples a second"))
+        }
         let compression: Compression
         switch compressionByte {
         case 0: compression = .none
         case 1: compression = .fibonacciDelta
-        default: throw IFFError.unreadable("Compression \(compressionByte) is not one Floppeek reads.")
+        default:
+            throw IFFError.unreadable(IFFFault("Unknown compression (\(compressionByte)).", cannot,
+                                               chunk: "BODY", comment: "unknown compression (\(compressionByte))"))
         }
         guard let packed = form.chunk("BODY").map({ [UInt8]($0) }) else {
-            throw IFFError.unreadable("No sound data (BODY).")
+            throw IFFError.unreadable(IFFFault("No BODY chunk.", "The sound has no samples.", comment: "no BODY chunk"))
         }
 
         // CHAN: 2 left, 4 right, 6 both; stereo stores all of the left channel, then
@@ -75,6 +88,14 @@ public struct SVXSound: Sendable {
         // The first octave is oneShot + repeat samples; a header that says none, or
         // more than the body holds, gets the whole body.
         let available = channels.map(\.count).min() ?? 0
+        if available == 0 {
+            let body = form.chunks.first { $0.id == "BODY" }
+            if let body, body.isTruncated {
+                throw IFFError.unreadable(IFFFault("A chunk runs past the end of the file.", "Nothing after it can be read.",
+                                                   chunk: "BODY", comment: "\(body.declaredLength) bytes declared, \(body.data.count) in the file"))
+            }
+            throw IFFError.unreadable(IFFFault("An empty BODY chunk.", "The sound has no samples.", chunk: "BODY", comment: "no samples"))
+        }
         var oneShot = oneShotHi, repeatCount = repeatHi
         let firstOctave = oneShotHi + repeatHi
         if firstOctave == 0 {
@@ -100,6 +121,7 @@ public struct SVXSound: Sendable {
         self.copyright = form.text("(c) ")
         self.annotations = form.all("ANNO").compactMap(IFFForm.text)
         self.problems = problems
+        self.promisedSamples = max(firstOctave, oneShot + repeatCount)
     }
 
     public var sampleCount: Int { oneShot + repeatCount }
