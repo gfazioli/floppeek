@@ -54,7 +54,7 @@ struct IFFTests {
         let ours = rgb(picture)
         let differing = zip(ours, ppm.samples).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
         #expect(differing.isEmpty, "\(name): \(differing.count) bytes differ from ilbmtoppm, first at pixel \(differing.first.map { $0 / 3 } ?? 0)")
-        #expect(picture.problems.isEmpty, "\(name): \(picture.problems)")
+        #expect(picture.rowsRead == picture.height && picture.damage == nil, "\(name)")
     }
 
     // MARK: Pictures against ilbmtoppm
@@ -171,13 +171,16 @@ struct IFFTests {
 
     @Test func byteRun1() {
         // 0xFE (-2): the next byte three times; 0x01: two literals; 0x80: nothing; 0x00: one
-        let (out, produced) = ILBMPicture.unpackByteRun1([0xFE, 0xAA, 0x01, 0x01, 0x02, 0x80, 0x00, 0x09], count: 6)
-        #expect(out == [0xAA, 0xAA, 0xAA, 0x01, 0x02, 0x09] && produced == 6)
-        let (cut, some) = ILBMPicture.unpackByteRun1([0x03, 0x01], count: 4)
-        #expect(cut == [0x01] && some == 1)
-        // rows: the second is cut short, so one row is whole and the rest is zeros
-        let (rows, whole) = ILBMPicture.unpackByteRun1Rows([0x01, 7, 8, 0x01, 9], rowLength: 2, rows: 3)
-        #expect(rows == [7, 8, 9, 0, 0, 0] && whole == 1)
+        let (out, decoded) = ILBMPicture.unpackByteRun1([0xFE, 0xAA, 0x01, 0x01, 0x02, 0x80, 0x00, 0x09], rowLength: 6, rows: 1)
+        #expect(out == [0xAA, 0xAA, 0xAA, 0x01, 0x02, 0x09] && decoded == 6)
+        let (cut, some) = ILBMPicture.unpackByteRun1([0x03, 0x01], rowLength: 4, rows: 1)
+        #expect(cut == [0x01, 0, 0, 0] && some == 1)
+        // rows: the second is cut short, so three bytes decoded and the rest is zeros
+        let (rows, whole) = ILBMPicture.unpackByteRun1([0x01, 7, 8, 0x01, 9], rowLength: 2, rows: 3)
+        #expect(rows == [7, 8, 9, 0, 0, 0] && whole == 3)
+        // a run longer than its row: the overflow (a pad byte) is dropped, the next row unshifted
+        let (padded, _) = ILBMPicture.unpackByteRun1([0x02, 1, 2, 0, 0x01, 3, 4], rowLength: 2, rows: 2)
+        #expect(padded == [1, 2, 3, 4])
     }
 
     @Test func colourCyclesAreReadWhenActive() throws {
@@ -237,7 +240,7 @@ struct IFFTests {
         #expect(sound.oneShot == 418 && sound.repeatCount == 0 && !sound.loops)
         #expect(sound.volume == 1 && sound.compression == .none && sound.octaves == 1)
         #expect(abs(sound.duration - 0.05) < 0.001)
-        #expect(sound.problems.isEmpty)
+        #expect(sound.damage == nil)
     }
 
     @Test func stereoIsLeftThenRight() throws {
@@ -271,7 +274,7 @@ struct IFFTests {
             ("VHDR", Self.vhdr(oneShot: 100, repeat: 100, rate: 8000)), ("BODY", [1, 2, 3]),
         ]))
         #expect(sound.channels == [[1, 2, 3]] && sound.oneShot == 3 && sound.repeatCount == 0)
-        #expect(!sound.problems.isEmpty)
+        #expect(sound.damage != nil)
     }
 
     @Test func fibonacciDelta() throws {
@@ -355,6 +358,21 @@ struct AmigaFileTests {
         guard case .disk = try AmigaFile(url: Self.copy("ffs", "adf", folder: ".", as: "game.iff")) else {
             Issue.record("a disk image is a disk, whatever it is called"); return
         }
+    }
+
+    @Test func thumbnailsAreChosenByTheBytesAndOnlyForOurTypes() throws {
+        guard case .picture = try AmigaFile.thumbnail(url: Self.copy("ilbm-ham6", "iff", folder: "iff", as: "a.lbm")),
+              case .sound = try AmigaFile.thumbnail(url: Self.copy("stereo", "8svx", folder: "8svx", as: "b.iff")),
+              case .disk(let label) = try AmigaFile.thumbnail(url: Self.copy("ffs", "adf", folder: ".", as: "c.adf"))
+        else { Issue.record("picture, sound, disk"); return }
+        #expect(!label.isEmpty)
+        let broken = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iff")
+        try IFFTests.form("ILBM", [("BMHD", IFFTests.bmhd(width: 8, height: 8, planes: 1, compression: 9)), ("BODY", [0])]).write(to: broken)
+        guard case .guru(let type) = try AmigaFile.thumbnail(url: broken) else { Issue.record("a Guru tile"); return }
+        #expect(type == "ILBM")
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iff")
+        try IFFTests.form("ANIM", [("FORM", [0, 0, 0, 0])]).write(to: other)
+        #expect(try AmigaFile.thumbnail(url: other) == nil, "another IFF type: the Finder's own icon")
     }
 
     @Test func otherIFFFormsSayWhatFloppeekShows() throws {

@@ -37,6 +37,30 @@ public enum AmigaFile: Sendable {
         }
     }
 
+    /// What a file's Finder thumbnail draws, read once. A disk needs only its root
+    /// block's name; a picture or a sound is decoded; an ILBM or 8SVX that cannot be
+    /// shown is a Guru tile; anything else is nil, and the Finder draws its own icon (a
+    /// folder of IFF animations must not turn into a wall of red).
+    public enum Thumbnail: Sendable {
+        case disk(label: String)
+        case picture(ILBMPicture)
+        case sound(SVXSound)
+        case guru(type: String)
+    }
+
+    /// Throws when the file is not a floppy image nor an IFF FORM.
+    public static func thumbnail(url: URL) throws -> Thumbnail? {
+        guard let type = try iffType(of: url) else { return .disk(label: try DiskPreview.label(for: url)) }
+        guard ["ILBM", "PBM ", "8SVX"].contains(type), let data = try? read(url), let form = try? IFFForm(data: data) else {
+            return nil
+        }
+        do {
+            return type == "8SVX" ? .sound(try SVXSound(form: form)) : .picture(try ILBMPicture(form: form))
+        } catch {
+            return .guru(type: type)
+        }
+    }
+
     /// The FORM type of an IFF file, or nil when the file does not start like one.
     public static func iffType(of url: URL) throws -> String? {
         let handle = try FileHandle(forReadingFrom: url)

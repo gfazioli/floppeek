@@ -64,11 +64,17 @@ public enum IFFThumbnail {
         guard layout.strip > 0 else { return }
         let swatches = picture.swatches
         let columns = Int(layout.picture.width)
-        for x in 0 ..< columns {
-            let colour = swatches[min(swatches.count - 1, x * swatches.count / max(1, columns))]
+        var x = 0
+        while x < columns {
+            // one fill per run of columns that take the same entry
+            let entry = min(swatches.count - 1, x * swatches.count / max(1, columns))
+            var end = x + 1
+            while end < columns && min(swatches.count - 1, end * swatches.count / columns) == entry { end += 1 }
+            let colour = swatches[entry]
             context.setFillColor(CGColor(srgbRed: CGFloat(colour.r) / 255, green: CGFloat(colour.g) / 255,
                                          blue: CGFloat(colour.b) / 255, alpha: 1))
-            context.fill(CGRect(x: rect.minX + px(CGFloat(x)), y: rect.minY, width: px(1), height: px(layout.strip)))
+            context.fill(CGRect(x: rect.minX + px(CGFloat(x)), y: rect.minY, width: px(CGFloat(end - x)), height: px(layout.strip)))
+            x = end
         }
     }
 

@@ -6,19 +6,11 @@ public struct DiskPreviewView: View {
     public static let fontSize: CGFloat = 16
 
     private let preview: DiskPreview
-    /// The whole listing as one text, built once: a drag selects across lines,
-    /// and SwiftUI lays out one view instead of one per line.
-    private let listing: AttributedString
+    private let listing: ListingText
 
     public init(preview: DiskPreview) {
         self.preview = preview
-        var text = AttributedString()
-        for (index, line) in preview.lines.enumerated() {
-            var run = AttributedString((index > 0 ? "\n" : "") + line.text)
-            run.foregroundColor = line.highlighted ? Workbench.orange : Workbench.white
-            text += run
-        }
-        listing = text
+        listing = ListingText(preview.lines)
     }
 
     public var body: some View {
@@ -29,18 +21,7 @@ public struct DiskPreviewView: View {
                 if let note = preview.note {
                     Text(note).foregroundStyle(Workbench.white)
                 }
-                // Both axes, so a long name scrolls instead of being clipped; the
-                // minimum frame pins short content to the top left, where a
-                // ScrollView would otherwise centre it.
-                GeometryReader { space in
-                    ScrollView([.vertical, .horizontal]) {
-                        Text(listing)
-                            .lineSpacing(2)
-                            .fixedSize()
-                            .textSelection(.enabled)
-                            .frame(minWidth: space.size.width, minHeight: space.size.height, alignment: .topLeading)
-                    }
-                }
+                listing
             }
             .font(Topaz.font(Self.fontSize))
             .padding(12)
@@ -48,6 +29,36 @@ public struct DiskPreviewView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Workbench.blue)
+    }
+}
+
+/// Lines of a listing as one text, built once (a drag selects across lines, and
+/// SwiftUI lays out one view instead of one per line), highlighted lines in orange.
+/// It scrolls both ways, so a long name scrolls instead of being clipped; the minimum
+/// frame pins short content to the top left, where a ScrollView would centre it.
+struct ListingText: View {
+    private let text: AttributedString
+
+    init(_ lines: [ListingLine]) {
+        var text = AttributedString()
+        for (index, line) in lines.enumerated() {
+            var run = AttributedString((index > 0 ? "\n" : "") + line.text)
+            run.foregroundColor = line.highlighted ? Workbench.orange : Workbench.white
+            text += run
+        }
+        self.text = text
+    }
+
+    var body: some View {
+        GeometryReader { space in
+            ScrollView([.vertical, .horizontal]) {
+                Text(text)
+                    .lineSpacing(2)
+                    .fixedSize()
+                    .textSelection(.enabled)
+                    .frame(minWidth: space.size.width, minHeight: space.size.height, alignment: .topLeading)
+            }
+        }
     }
 }
 

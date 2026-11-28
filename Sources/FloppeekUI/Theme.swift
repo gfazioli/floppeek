@@ -31,15 +31,21 @@ struct GhostDither: View {
     var body: some View {
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Workbench.black))
-            var path = Path()
-            for row in 0 ..< Int((size.height / 2).rounded(.up)) {
-                for column in stride(from: row % 2, to: Int((size.width / 2).rounded(.up)), by: 2) {
-                    path.addRect(CGRect(x: CGFloat(column) * 2, y: CGFloat(row) * 2, width: 2, height: 2))
-                }
-            }
-            context.fill(path, with: .color(Workbench.blue))
+            context.fill(ghostDither(CGRect(origin: .zero, size: size)), with: .color(Workbench.blue))
         }
     }
+}
+
+/// The dither's blue cells over `rect`, counted from its top left: cell (i, j) is blue
+/// when i + j is even. Laid on Workbench black.
+func ghostDither(_ rect: CGRect) -> Path {
+    var path = Path()
+    for row in 0 ..< Int((rect.height / 2).rounded(.up)) {
+        for column in stride(from: row % 2, to: Int((rect.width / 2).rounded(.up)), by: 2) {
+            path.addRect(CGRect(x: rect.minX + CGFloat(column) * 2, y: rect.minY + CGFloat(row) * 2, width: 2, height: 2))
+        }
+    }
+    return path
 }
 
 /// Topaz, the Amiga's system font (the a1200 TrueType by dMG, GPL with the font

@@ -58,6 +58,16 @@ public struct IFFForm: Sendable {
     /// The first chunk with this ID.
     public func chunk(_ id: String) -> Data? { chunks.first { $0.id == id }?.data }
 
+    /// Why a body gave nothing to show: a BODY cut by the end of the file, or one that
+    /// ends before its first row or sample (`what`, `consequence`, `comment`).
+    func emptyBodyFault(_ what: String, _ consequence: String, comment: String) -> IFFFault {
+        if let body = chunks.first(where: { $0.id == "BODY" }), body.isTruncated {
+            return IFFFault("A chunk runs past the end of the file.", "Nothing after it can be read.", chunk: "BODY",
+                            comment: "\(body.declaredLength) bytes declared, \(body.data.count) in the file")
+        }
+        return IFFFault(what, consequence, chunk: "BODY", comment: comment)
+    }
+
     /// Every chunk with this ID, in file order (`ANNO` may repeat).
     public func all(_ id: String) -> [Data] { chunks.filter { $0.id == id }.map(\.data) }
 
