@@ -21,7 +21,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/finder.png" alt="A Finder window of six Amiga disk images, each shown as a blue floppy with its volume name on the label" width="620" />
+  <img src="docs/screenshots/finder.png" alt="A Finder window of six Amiga files: two disk images shown as blue floppies with their names on the labels, two IFF pictures of a sunset shown as the pictures with a strip of their palette, two 8SVX sounds shown as small windows with their waves and lengths" width="620" />
 </p>
 
 <p align="center">
@@ -71,9 +71,17 @@ Floppeek needs macOS 15 Sequoia or later, on Apple silicon or Intel.
 | --- | --- |
 | 2 to 256 colours, Extra Half-Brite, HAM6, HAM8, 24-bit; ILBM or Deluxe Paint's PBM; compressed or not | The picture on its border colour, pixel for pixel, at its screen mode's shape; its size, colours, mode and palette |
 
+<p align="center">
+  <img src="docs/screenshots/preview-picture-hires.png" alt="The preview of a hires picture, 640 by 256 in 16 colours: a sunset over mountains and a grid floor, drawn as tall as it was on the monitor, and a Workbench panel under it with the picture's size, colours, screen mode, compression and palette" width="620" />
+</p>
+
 | The sound (`.8svx`, `.svx`, `.iff`) | The preview |
 | --- | --- |
 | 8SVX, mono or stereo, raw or Fibonacci-delta, one-shot and looping parts | The waveform with the looping part apart, Play and Loop, the rate, length, author and notes |
+
+<p align="center">
+  <img src="docs/screenshots/preview-sound.png" alt="The preview of a sound: a Workbench window with its waveform, the looping part in orange over a blue and black dither, Play and Loop gadgets, a level meter, and the sound's author and note" width="620" />
+</p>
 
 An IFF file is told by its contents, not its name: a sound saved as `.iff` plays. One
 that cannot be shown says why, with the chunk at fault.

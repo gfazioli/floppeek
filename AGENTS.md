@@ -33,8 +33,9 @@ on the label; an IFF picture shows on its own screen, an 8SVX sound plays. Open 
   `scripts/floppeek.rb`: the Homebrew cask's template.
 - `docs/`: the website (gfazioli.github.io/floppeek), published verbatim by
   `.github/workflows/pages.yml`; `scripts/social.swift` draws its share card.
-- `scripts/screenshots/`: `disks.sh` writes the demo disks, `shoot.sh` takes
-  `docs/screenshots/` by window id.
+- `scripts/screenshots/`: `disks.sh` writes the demo disks and `iff.sh` the demo
+  pictures and sounds (a drawn sunset, SoX instruments, a broken picture), `shoot.sh`
+  takes `docs/screenshots/` by window id.
 
 ## Commands
 
@@ -46,7 +47,7 @@ qlmanage -p <file>                           # the preview, in a qlmanage window
 swift scripts/thumbnail.swift <file> <out.png> [side]   # the thumbnail, as the Finder asks for it
 scripts/release.sh --dry-run                 # test, build, sign, notarize, DMG; publishes nothing
 scripts/release.sh --publish                 # the same, then tag, GitHub Release, cask
-XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|demo|app]
+XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|demo|picture|hires|sound|guru|app]
 scripts/icons.sh                             # the icon's masters and the site's icons
 swift scripts/social.swift docs/social.png   # the share card, after icons and screenshots
 ```
@@ -119,6 +120,11 @@ Local builds are arm64 only; `--release` builds universal.
   its last run is dropped), an uncompressed one is padded to even (FFmpeg; netpbm
   reads none); six planes over 32 colours without `CAMG` are EHB (`ilbmtoppm`
   refuses them).
+- **A registered build outlives its worktree**: removing a worktree whose build was
+  registered left its `FloppeekThumbnail` process running from the deleted path, and
+  launchd kept that bootstrap ("Attempt to re-bootstrap service from different path"):
+  every thumbnail request hung, generic icons in the Finder. Register another build
+  (`scripts/bundle.sh --register`) and `kill` the old process first.
 - **`qlmanage -p` titles its window `[DEBUG] <file>`**: preview shots are cropped
   inside the frame.
 
