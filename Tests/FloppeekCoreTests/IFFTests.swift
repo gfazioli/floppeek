@@ -136,22 +136,31 @@ struct IFFTests {
          UInt8(planes), masking, compression, 0, 0, 0, aspect.0, aspect.1, 0, 0, 0, 0]
     }
 
-    @Test func pixelAspectComesFromTheScreenMode() throws {
-        func aspect(camg: UInt32?, bmhd aspect: (UInt8, UInt8) = (1, 1)) throws -> (Double, Int, Int) {
+    @Test func screenUnitsComeFromTheScreenMode() throws {
+        func units(camg: UInt32?, bmhd aspect: (UInt8, UInt8) = (1, 1)) throws -> ILBMPicture {
             var chunks: [(String, [UInt8])] = [("BMHD", Self.bmhd(width: 16, height: 8, planes: 1, aspect: aspect))]
             if let camg { chunks.append(("CAMG", Self.be32Bytes(camg))) }
             chunks += [("CMAP", [0, 0, 0, 255, 255, 255]), ("BODY", [UInt8](repeating: 0, count: 16))]
-            let picture = try ILBMPicture(data: Self.form("ILBM", chunks))
-            return (picture.pixelAspect, picture.displaySize.width, picture.displaySize.height)
+            return try ILBMPicture(data: Self.form("ILBM", chunks))
         }
-        #expect(try aspect(camg: 0) == (1, 16, 8))                    // lores
-        #expect(try aspect(camg: 0x8000) == (0.5, 16, 16))            // hires: pixels twice as tall
-        #expect(try aspect(camg: 0x8004) == (1, 16, 8))               // hires laced
-        #expect(try aspect(camg: 0x0004) == (2, 32, 8))               // lores laced
-        #expect(try aspect(camg: 0x8020) == (1, 16, 8))               // 1:8 is no Amiga screen: square
-        #expect(try aspect(camg: nil, bmhd: (10, 11)) == (1, 16, 8))  // NTSC lores: square to the eye
-        #expect(try aspect(camg: nil, bmhd: (20, 44)) == (0.5, 16, 16))
-        #expect(try aspect(camg: nil, bmhd: (0, 0)) == (1, 16, 8))
+        let cases: [(UInt32?, (UInt8, UInt8), Double, Double, String?, String?)] = [
+            (0, (1, 1), 2, 2, "lores", nil),
+            (0x0004, (1, 1), 2, 1, "lores laced", "2:1"),
+            (0x8000, (1, 1), 1, 2, "hires", "1:2"),
+            (0x8004, (1, 1), 1, 1, "hires laced", nil),
+            (0x0020, (1, 1), 0.5, 2, "super-hires", "1:4"),
+            (0x0024, (1, 1), 0.5, 1, "super-hires laced", "1:2"),
+            (nil, (10, 11), 1, 1, nil, nil),
+            (nil, (20, 44), 1, 2, nil, "1:2"),
+            (nil, (44, 20), 2, 1, nil, "2:1"),
+            (nil, (0, 0), 1, 1, nil, nil),
+        ]
+        for (camg, aspect, x, y, word, ratio) in cases {
+            let picture = try units(camg: camg, bmhd: aspect)
+            #expect(picture.units.x == x && picture.units.y == y, "\(String(describing: camg)) \(aspect)")
+            #expect(picture.modeWord == word && picture.pixelRatio == ratio)
+        }
+        #expect(try units(camg: 0x8000).unitSize == (16, 16))
     }
 
     @Test func fourBitPalettesAreWidened() {
@@ -162,10 +171,13 @@ struct IFFTests {
 
     @Test func byteRun1() {
         // 0xFE (-2): the next byte three times; 0x01: two literals; 0x80: nothing; 0x00: one
-        let (out, short) = ILBMPicture.unpackByteRun1([0xFE, 0xAA, 0x01, 0x01, 0x02, 0x80, 0x00, 0x09], count: 6)
-        #expect(out == [0xAA, 0xAA, 0xAA, 0x01, 0x02, 0x09] && !short)
-        let (cut, ranOut) = ILBMPicture.unpackByteRun1([0x03, 0x01], count: 4)
-        #expect(cut == [0x01, 0, 0, 0] && ranOut)
+        let (out, produced) = ILBMPicture.unpackByteRun1([0xFE, 0xAA, 0x01, 0x01, 0x02, 0x80, 0x00, 0x09], count: 6)
+        #expect(out == [0xAA, 0xAA, 0xAA, 0x01, 0x02, 0x09] && produced == 6)
+        let (cut, some) = ILBMPicture.unpackByteRun1([0x03, 0x01], count: 4)
+        #expect(cut == [0x01] && some == 1)
+        // rows: the second is cut short, so one row is whole and the rest is zeros
+        let (rows, whole) = ILBMPicture.unpackByteRun1Rows([0x01, 7, 8, 0x01, 9], rowLength: 2, rows: 3)
+        #expect(rows == [7, 8, 9, 0, 0, 0] && whole == 1)
     }
 
     @Test func colourCyclesAreReadWhenActive() throws {
@@ -188,7 +200,7 @@ struct IFFTests {
         var bytes = [UInt8](try Data(contentsOf: Self.fixture("ilbm-4plane-raw", "iff")))
         bytes.removeLast(300)
         let picture = try ILBMPicture(data: Data(bytes))
-        #expect(!picture.problems.isEmpty)
+        #expect(picture.rowsRead == 10 && picture.damage == "Damaged: 10 of 23 rows could be read", "252 bytes left, 24 a row")
         let reference = try Self.netpbm(Self.fixture("ilbm-4plane-raw", "ppm"))
         #expect(Array(Self.rgb(picture).prefix(37 * 3 * 5)) == Array(reference.samples.prefix(37 * 3 * 5)), "the first rows are intact")
     }
@@ -345,9 +357,94 @@ struct AmigaFileTests {
         }
     }
 
-    @Test func otherIFFFormsAreNotOurs() throws {
+    @Test func otherIFFFormsSayWhatFloppeekShows() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iff")
         try IFFTests.form("AIFF", [("COMM", [UInt8](repeating: 0, count: 18))]).write(to: url)
-        #expect(throws: IFFError.unsupportedType("AIFF")) { try AmigaFile(url: url) }
+        guard case .unreadable(let diagnosis) = try AmigaFile(url: url) else { Issue.record("a diagnosis"); return }
+        #expect(diagnosis.fault.what == "IFF AIFF." && diagnosis.guru == "Guru Meditation #41494646.00000000")
+    }
+}
+
+/// The words the previews show, as the design spells them.
+struct IFFPresentationTests {
+    @Test func pictureFacts() throws {
+        let expected: [(String, String, String)] = [
+            ("ilbm-1plane", "37 × 23 · 2 colours", "ByteRun1 · 1 bitplane"),
+            ("ilbm-4plane-raw", "37 × 23 · 16 colours", "uncompressed · 4 bitplanes"),
+            ("ilbm-ehb", "37 × 23 · EHB · 64 colours · lores", "uncompressed · 6 bitplanes"),
+            ("ilbm-ham6", "37 × 23 · HAM6 · 4,096 colours · lores", "ByteRun1 · 6 bitplanes"),
+            ("ilbm-ham8", "37 × 23 · HAM8 · 262,144 colours · lores", "ByteRun1 · 8 bitplanes"),
+            ("ilbm-24bit", "37 × 23 · 24-bit · 16,777,216 colours", "ByteRun1 · 24 bitplanes"),
+            ("pbm-8bit", "37 × 23 · 251 colours", "ByteRun1 · 8-bit chunky (PBM)"),
+        ]
+        for (name, summary, details) in expected {
+            let picture = try IFFTests.picture(name)
+            #expect(picture.summary == summary, "\(name)")
+            #expect(picture.details == details, "\(name)")
+            #expect(picture.damage == nil)
+        }
+        let ehb = try IFFTests.picture("ilbm-ehb")
+        #expect(ehb.swatches.count == 64 && ehb.swatches[40] == .init(ehb.palette[8].r >> 1, ehb.palette[8].g >> 1, ehb.palette[8].b >> 1))
+        #expect(try IFFTests.picture("ilbm-ham6").swatches.count == 16)
+        #expect(try IFFTests.picture("ilbm-24bit").swatches.isEmpty && IFFTests.picture("ilbm-24bit").borderColor == nil)
+        #expect(ILBMPicture.Color(0xFF, 0xEE, 0xAA).hexLabel == "$FEA · #FFEEAA")
+        #expect(ILBMPicture.Color(0x1A, 0x2B, 0x3C).hexLabel == "#1A2B3C")
+    }
+
+    @Test func soundFacts() throws {
+        let mono = try IFFTests.sound("mono")
+        #expect(mono.summary == "8,363 Hz · mono · 0.05 s · no loop")
+        #expect(mono.details == "418 samples · uncompressed")
+        #expect(mono.durationLabel == "0.05 s" && mono.damage == nil)
+        #expect(try IFFTests.sound("stereo").summary == "16,000 Hz · stereo · 0.02 s · no loop")
+        let looped = try SVXSound(data: IFFTests.form("8SVX", [
+            ("VHDR", IFFTests.vhdr(oneShot: 12000, repeat: 28400, rate: 22050, octaves: 3)),
+            ("AUTH", Array("Someone".utf8)), ("ANNO", Array("A long note about this bass, in several words, to wrap".utf8)),
+            ("BODY", [UInt8](repeating: 1, count: 40400)),
+        ]))
+        #expect(looped.summary == "22,050 Hz · mono · 1.83 s · loops")
+        #expect(looped.details == "40,400 samples · one-shot 12,000 · repeat 28,400 · uncompressed · 3 octaves")
+        #expect(looped.waveformDescription == "Waveform, 1.83 seconds, repeat part from 0.54 seconds")
+        let rows = looped.stringRows(columns: 30)
+        #expect(rows.map(\.label) == ["Author     ", "Note       ", "           ", "           "])
+        #expect(rows.map(\.value) == ["Someone", "A long note about", "this bass, in", "several words, to"], "19 columns, three rows")
+        let cut = try SVXSound(data: IFFTests.form("8SVX", [
+            ("VHDR", IFFTests.vhdr(oneShot: 100, repeat: 0, rate: 8000)), ("BODY", [1, 2, 3]),
+        ]))
+        #expect(cut.damage == "Damaged: 3 of 100 samples could be read" && cut.promisedSamples == 100)
+    }
+
+    @Test func numbersGroupWithCommas() {
+        #expect([0, 999, 1000, 16_777_216, -4096].map(grouped) == ["0", "999", "1,000", "16,777,216", "-4,096"])
+    }
+
+    static func diagnosis(_ type: String, _ chunks: [(String, [UInt8])]) throws -> IFFDiagnosis? {
+        let data = IFFTests.form(type, chunks)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iff")
+        try data.write(to: url)
+        guard case .unreadable(let diagnosis) = try AmigaFile(url: url) else { return nil }
+        return diagnosis
+    }
+
+    @Test func aGuruAlertNamesTheChunkAtFault() throws {
+        let unknown = try #require(try Self.diagnosis("ILBM", [
+            ("BMHD", IFFTests.bmhd(width: 320, height: 256, planes: 5, compression: 7)), ("BODY", [0, 0]),
+        ]))
+        #expect(unknown.fault.what == "Unknown compression (7)." && unknown.fault.consequence == "This picture cannot be drawn.")
+        // FORM(12) + BMHD(8 + 20): BODY's header is at 40, 0x28
+        #expect(unknown.guru == "Guru Meditation #494C424D.00000028")
+        #expect(unknown.summary == "IFF ILBM · 50 bytes")
+        #expect(unknown.header == "320 × 256 · 5 bitplanes · compression 7")
+        #expect(unknown.lines.map(\.text) == [
+            "FORM ILBM", "  BMHD              20", "  BODY               2", "  : unknown compression (7)", "",
+            "2 chunks - 50 bytes",
+        ])
+        #expect(unknown.lines.map(\.highlighted) == [false, false, true, true, false, true])
+
+        let missing = try #require(try Self.diagnosis("8SVX", [("VHDR", IFFTests.vhdr(oneShot: 2, repeat: 0, rate: 8000))]))
+        #expect(missing.fault.what == "No BODY chunk." && missing.fault.consequence == "The sound has no samples.")
+        #expect(missing.guru == "Guru Meditation #38535658.00000028", "a missing chunk: the file's length")
+        #expect(missing.lines.prefix(2).map(\.text) == ["FORM 8SVX", ": no BODY chunk"])
+        #expect(missing.header == "8,000 Hz · 2 samples · compression 0")
     }
 }

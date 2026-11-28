@@ -8,12 +8,19 @@ public struct IFFForm: Sendable {
     public struct Chunk: Sendable {
         public let id: String
         public let data: Data
+        /// Where its header starts in the file.
+        public let offset: Int
+        /// The length its header gives; `data` is shorter when the file ends first.
+        public let declaredLength: Int
+        public var isTruncated: Bool { data.count < declaredLength }
     }
 
     public let type: String
     public let chunks: [Chunk]
     /// A chunk, or the FORM itself, said it was longer than the file.
     public let truncated: Bool
+    /// The file's length in bytes.
+    public let fileLength: Int
 
     /// The type of an IFF file from its first twelve bytes, or nil when they are not
     /// an IFF FORM: what tells a picture from a sound from a disk image, whatever
@@ -40,11 +47,12 @@ public struct IFFForm: Sendable {
             let start = offset + 8
             var stop = start + length
             if stop > end { stop = end; truncated = true }
-            chunks.append(Chunk(id: id, data: Data(bytes[start ..< stop])))
+            chunks.append(Chunk(id: id, data: Data(bytes[start ..< stop]), offset: offset, declaredLength: length))
             offset = start + length + (length & 1)
         }
         self.chunks = chunks
         self.truncated = truncated
+        fileLength = bytes.count
     }
 
     /// The first chunk with this ID.
@@ -76,7 +84,28 @@ public enum IFFError: Error, Equatable, Sendable {
     /// An IFF FORM of a type Floppeek does not read.
     case unsupportedType(String)
     /// A FORM of the right type that cannot be shown, and why.
-    case unreadable(String)
+    case unreadable(IFFFault)
+}
+
+/// Why a picture or a sound cannot be shown, in the words of the Guru alert that
+/// says so: what went wrong, what that means, and the chunk at fault with the
+/// comment the chunk listing puts under it.
+public struct IFFFault: Equatable, Sendable {
+    /// "Unknown compression (2)."
+    public let what: String
+    /// "This picture cannot be drawn."
+    public let consequence: String
+    /// The chunk at fault, or nil for the FORM itself (a chunk that is missing).
+    public let chunk: String?
+    /// The comment under the faulty row of the chunk listing, or nil for none.
+    public let comment: String?
+
+    public init(_ what: String, _ consequence: String, chunk: String? = nil, comment: String? = nil) {
+        self.what = what
+        self.consequence = consequence
+        self.chunk = chunk
+        self.comment = comment
+    }
 }
 
 /// A big-endian 32-bit value at `offset`; 0 past the end.
