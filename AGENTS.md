@@ -2,7 +2,7 @@
 
 Quick Look for Amiga files on macOS 15 and later: an `.adf` previews as a Workbench
 window listing every drawer, and its Finder icon becomes a floppy with the volume name
-on the label. Open source, MIT. Planned work and requests are the GitHub issues.
+on the label; an IFF picture shows on its own screen, an 8SVX sound plays. Open source, MIT. Planned work and requests are the GitHub issues.
 
 ## Layout
 
@@ -11,9 +11,13 @@ on the label. Open source, MIT. Planned work and requests are the GitHub issues.
   cylinders, HD) and never trusts a pointer: loops, out-of-disk blocks and bad
   checksums become `ADFVolume.problems`, not crashes. `DiskPreview` decides DOS,
   non-DOS or unreadable and builds the lines (`Listing`, AmigaDOS `List` style);
-  `DiskPreview.label(for:)` reads the root block only, for thumbnails.
-- `FloppeekUI`: the preview view (`DiskPreviewView`), the thumbnail (`FloppyIcon`),
-  the Workbench 1.3 palette and the Topaz font.
+  `DiskPreview.label(for:)` reads the root block only, for thumbnails. `IFFForm` reads
+  any FORM, `ILBMPicture` and `SVXSound` decode pictures and sounds, `AmigaFile` tells
+  a file by its bytes (never its name), `IFFPresentation.swift` holds every string the
+  IFF previews show and `IFFDiagnosis` the Guru alert's.
+- `FloppeekUI`: the previews (`DiskPreviewView`, `PicturePreviewView`,
+  `SoundPreviewView` with `SoundPlayer`, `GuruPreviewView`), the thumbnails
+  (`FloppyIcon`, `IFFThumbnail`), the Workbench 1.3 palette and the Topaz font.
 - `FloppeekPreview`, `FloppeekThumbnail`: the extensions, executables entering at
   `_NSExtensionMain`; their principal classes have fixed Objective-C names that their
   Info.plists name.
@@ -36,9 +40,10 @@ on the label. Open source, MIT. Planned work and requests are the GitHub issues.
 
 ```sh
 swift test                                   # the readers against independent writers
+scripts/make-iff-fixtures.sh                 # the IFF test files (brew install netpbm sox)
 scripts/bundle.sh --register                 # build/Floppeek.app, Developer ID, registered
 qlmanage -p <file>                           # the preview, in a qlmanage window
-swift scripts/thumbnail.swift <file> <out.png>   # the thumbnail, as the Finder asks for it
+swift scripts/thumbnail.swift <file> <out.png> [side]   # the thumbnail, as the Finder asks for it
 scripts/release.sh --dry-run                 # test, build, sign, notarize, DMG; publishes nothing
 scripts/release.sh --publish                 # the same, then tag, GitHub Release, cask
 XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|demo|app]
@@ -55,9 +60,15 @@ Local builds are arm64 only; `--release` builds universal.
 - **Readers are tested against an independent writer**, never our code and never
   copyrighted files: the disk fixtures come from amitools' xdftool
   (`scripts/make-fixtures.sh`, `TZ=UTC`), each beside xdftool's own listing, compared
-  line by line by `matchesXdftoolListing`. A fixture change regenerates both.
+  line by line by `matchesXdftoolListing`. A fixture change regenerates both. IFF:
+  netpbm writes and decodes the pictures, SoX the sounds (`make-iff-fixtures.sh`); EHB
+  and PBM, which they cannot write, are written there from the specification and still
+  decoded by `ilbmtoppm`.
 - **A format the Mac's Amiga apps already name keeps their identifier**, imported, not
-  exported: `.adf` is `public.retro.adf` (vAmiga, ADF.inder).
+  exported: `.adf` is `public.retro.adf` (vAmiga, ADF.inder), IFF pictures
+  `com.theblifemovement.amiga-iff-image` (PixDeluxe, IFFViewer; without `.pbm`, which
+  is netpbm's bitmap). 8SVX, which nobody names, is our exported
+  `com.gfazioli.floppeek.8svx`.
 - **Extensions are sandboxed and offline**: read access to the one file they preview.
 - **Nothing from Commodore's or Amiga's trademarks in the icon**; "Amiga" is
   descriptive, with the non-affiliation line in NOTICE.md, the README and the app.
@@ -102,6 +113,12 @@ Local builds are arm64 only; `--release` builds universal.
   a local folder it has opened before**; a fresh volume's is honoured, so `shoot.sh`
   photographs the demo disks on a throwaway disk image (`scripts/screenshots/window.py`).
   A local folder's window also shows the whole path, home folder included.
+- **The IFF references disagree in three places**, and Floppeek follows netpbm where
+  it can: HAM6 and HAM8 keep the held colour's low bits, as AGA does (FFmpeg repeats
+  the nibble); a compressed PBM row is exactly the picture's width (a pad byte inside
+  its last run is dropped), an uncompressed one is padded to even (FFmpeg; netpbm
+  reads none); six planes over 32 colours without `CAMG` are EHB (`ilbmtoppm`
+  refuses them).
 - **`qlmanage -p` titles its window `[DEBUG] <file>`**: preview shots are cropped
   inside the frame.
 

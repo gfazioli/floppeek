@@ -3,8 +3,8 @@
 
   <h1>Floppeek</h1>
 
-  <p><strong>Quick Look for Amiga disk images on macOS.</strong><br>
-  Press Space on an <code>.adf</code> and the disk opens as a Workbench window.</p>
+  <p><strong>Quick Look for Amiga disks, pictures and sounds on macOS.</strong><br>
+  Press Space on an <code>.adf</code> and the disk opens as a Workbench window; on an IFF picture or an 8SVX sound, it shows or plays.</p>
 
 [![Latest release](https://img.shields.io/github/v/release/gfazioli/floppeek?color=FF8800&label=release)](https://github.com/gfazioli/floppeek/releases/latest)
 [![Website](https://img.shields.io/badge/website-floppeek-0055AA)](https://gfazioli.github.io/floppeek/)
@@ -50,8 +50,10 @@ Floppeek needs macOS 15 Sequoia or later, on Apple silicon or Intel.
 
 1. **Open Floppeek once** from Applications. That registers its two extensions with
    macOS; the window says what to do, and you can close it. Nothing keeps running.
-2. **Select an `.adf` in the Finder and press Space** for the preview.
-3. **Look at a folder of disks in icon view**: each one is a floppy with its name.
+2. **Select an `.adf`, an IFF picture or an 8SVX sound in the Finder and press Space**
+   for the preview.
+3. **Look at a folder in icon view**: each disk is a floppy with its name, each picture
+   its own image with its palette, each sound a small window with its wave.
 
 ## What it shows
 
@@ -64,6 +66,17 @@ Floppeek needs macOS 15 Sequoia or later, on Apple silicon or Intel.
 <p align="center">
   <img src="docs/screenshots/preview-demo.png" alt="The preview of a demo disk with no file system: its boot block in hex, with the text it carries" width="620" />
 </p>
+
+| The picture (`.iff`, `.ilbm`, `.lbm`) | The preview |
+| --- | --- |
+| 2 to 256 colours, Extra Half-Brite, HAM6, HAM8, 24-bit; ILBM or Deluxe Paint's PBM; compressed or not | The picture on its border colour, pixel for pixel, at its screen mode's shape; its size, colours, mode and palette |
+
+| The sound (`.8svx`, `.svx`, `.iff`) | The preview |
+| --- | --- |
+| 8SVX, mono or stereo, raw or Fibonacci-delta, one-shot and looping parts | The waveform with the looping part apart, Play and Loop, the rate, length, author and notes |
+
+An IFF file is told by its contents, not its name: a sound saved as `.iff` plays. One
+that cannot be shown says why, with the chunk at fault.
 
 A damaged disk shows what can still be read, with the problems listed under it:
 Floppeek never trusts a pointer on the disk, so loops, blocks outside the disk and bad
