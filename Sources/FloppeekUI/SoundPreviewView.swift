@@ -125,13 +125,8 @@ private struct WaveWell: View, Equatable {
         let repeatX = CGFloat(repeatColumn * 2)
         // 1. The repeat part's ground: blue on black, 2 pt cells
         if loops {
-            var dither = Path()
-            for row in 0 ..< Int(height / 2) {
-                for column in stride(from: repeatColumn + row % 2, to: columns, by: 2) {
-                    dither.addRect(CGRect(x: CGFloat(column) * 2, y: top + CGFloat(row) * 2, width: 2, height: 2))
-                }
-            }
-            context.fill(dither, with: .color(Workbench.blue))
+            context.fill(ghostDither(CGRect(x: repeatX, y: top, width: CGFloat(columns) * 2 - repeatX, height: height)),
+                         with: .color(Workbench.blue))
         }
         // 2. The zero line
         let centre = top + (height / 4).rounded(.down) * 2
@@ -179,7 +174,8 @@ private struct Playhead: View {
 
     var body: some View {
         if player.isPlaying {
-            TimelineView(.animation) { _ in
+            // a 2 pt column moves at most every few frames: thirty a second is enough
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
                 let columns = max(1, Int(width / 2))
                 let total = max(1, player.sound.promisedSamples)
                 let x = CGFloat((player.position ?? 0) * columns / total * 2)
@@ -336,12 +332,22 @@ private struct Bevel: View {
 /// falls one segment a frame at most. Orange to 12, white above; all dark at rest.
 private struct LevelMeter: View {
     let player: SoundPlayer
-    @State private var lit: [Int] = [0, 0]
+    /// What was lit at the last tick, so the fall is one segment a tick: kept out of
+    /// SwiftUI's state, whose every write would evaluate the body again.
+    private final class Decay {
+        private var lit = [0, 0]
+        /// Rises at once to `target`, falls one segment a tick at most; remembers it.
+        func step(_ target: [Int], channels: Int) -> [Int] {
+            let shown = (0 ..< channels).map { max(target[$0], lit[$0] - 1) }
+            lit = shown + [0, 0]
+            return shown
+        }
+    }
+    @State private var decay = Decay()
 
     var body: some View {
         let channels = player.sound.channels.count
-        let target = targets()
-        let shown = (0 ..< channels).map { max(target[$0], lit[$0] - 1) }
+        let shown = decay.step(targets(), channels: channels)
         Canvas { context, _ in
             let height: CGFloat = channels == 2 ? 7 : 16
             for channel in 0 ..< channels {
@@ -354,7 +360,6 @@ private struct LevelMeter: View {
             }
         }
         .frame(width: 126, height: 32)
-        .onChange(of: shown) { _, value in lit = value + [0, 0] }
         .accessibilityHidden(true)
     }
 
@@ -362,9 +367,10 @@ private struct LevelMeter: View {
         guard let position = player.position else { return [0, 0] }
         let window = max(1, player.sound.rate / 30)
         return player.sound.channels.map { samples in
-            let start = max(0, position - window), end = min(samples.count, position + 1)
-            guard start < end else { return 0 }
-            let peak = samples[start ..< end].map { abs(Int($0)) }.max() ?? 0
+            var peak = 0
+            for index in max(0, position - window) ..< max(max(0, position - window), min(samples.count, position + 1)) {
+                peak = max(peak, abs(Int(samples[index])))
+            }
             return Int((Double(peak) / 128 * 16).rounded(.up))
         } + [0, 0]
     }

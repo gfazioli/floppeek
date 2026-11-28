@@ -4,7 +4,7 @@ import Foundation
 /// layout) or `FORM PBM ` (Deluxe Paint's chunky pixels). It reads 1 to 8 planes
 /// with a palette, Extra Half-Brite, HAM6 and HAM8, and 24- and 32-bit pictures,
 /// uncompressed or ByteRun1, with a mask plane or a transparent colour. A body that
-/// ends early decodes as far as it goes and says so in `problems`.
+/// ends early decodes as far as it goes and counts the rows it read.
 public struct ILBMPicture: Sendable {
     public enum Mode: Equatable, Sendable {
         /// 1 to 8 planes, each pixel an index into the palette.
@@ -62,8 +62,6 @@ public struct ILBMPicture: Sendable {
     public let cycles: [ColorCycle]
     /// Width × height × 4 bytes, RGBA, row by row from the top.
     public let pixels: [UInt8]
-    /// What was wrong with the file but did not stop it from being shown.
-    public let problems: [String]
 
     /// Larger pictures than this are refused rather than decoded: no Amiga painted
     /// one, and an extension must not allocate what a lying header asks for.
@@ -112,7 +110,6 @@ public struct ILBMPicture: Sendable {
         let camg = form.chunk("CAMG").map { be32([UInt8]($0), 0) }
         let modes = camg ?? 0
         let palette = Self.palette(form.chunk("CMAP"))
-        var problems: [String] = []
 
         let mode: Mode
         if chunky {
@@ -138,9 +135,6 @@ public struct ILBMPicture: Sendable {
             throw IFFError.unreadable(IFFFault("\(planes) bitplanes.", "This depth cannot be drawn.",
                                                chunk: "BMHD", comment: "\(planes) bitplanes"))
         }
-        if palette.isEmpty, mode != .trueColor {
-            problems.append("No palette (CMAP): shown in greys.")
-        }
 
         // The body: rows of planes, each plane a whole number of 16-bit words, then
         // the mask plane when there is one. A PBM row is one byte a pixel: compressed,
@@ -157,34 +151,29 @@ public struct ILBMPicture: Sendable {
         }
         let rowSize = rowBytes * planesPerRow
         var body: [UInt8]
-        let rowsRead: Int
+        let decoded: Int
         switch compression {
         case .none:
             body = [UInt8](packed.prefix(expected))
-            rowsRead = body.count / rowSize
-        case .byteRun1 where chunky:
-            (body, rowsRead) = Self.unpackByteRun1Rows([UInt8](packed), rowLength: rowBytes, rows: height)
+            decoded = body.count
         case .byteRun1:
-            let produced: Int
-            (body, produced) = Self.unpackByteRun1([UInt8](packed), count: expected)
-            rowsRead = produced / rowSize
+            // ILBM as one stream (runs may cross rows); PBM row by row (a pad byte in a
+            // row's last run is dropped)
+            (body, decoded) = chunky
+                ? Self.unpackByteRun1([UInt8](packed), rowLength: rowBytes, rows: height)
+                : Self.unpackByteRun1([UInt8](packed), rowLength: expected, rows: 1)
         }
         if body.count < expected { body += repeatElement(0, count: expected - body.count) }
+        let rowsRead = decoded / rowSize
         if rowsRead == 0 {
-            let chunk = form.chunks.first { $0.id == "BODY" }
-            if let chunk, chunk.isTruncated {
-                throw IFFError.unreadable(IFFFault("A chunk runs past the end of the file.", "Nothing after it can be read.",
-                                                   chunk: "BODY", comment: "\(chunk.declaredLength) bytes declared, \(chunk.data.count) in the file"))
-            }
-            throw IFFError.unreadable(IFFFault("The picture data ends early.", "Not one row could be read.",
-                                               chunk: "BODY", comment: "ends before the first row"))
+            throw IFFError.unreadable(form.emptyBodyFault("The picture data ends early.", "Not one row could be read.",
+                                                          comment: "ends before the first row"))
         }
 
         // Index or packed value of every pixel, then its colour.
         var rgba = [UInt8](repeating: 255, count: width * height * 4)
         var transparent = false
         var values = [UInt32](repeating: 0, count: width)
-        var outOfPalette = false
         let grey = palette.isEmpty && mode != .trueColor
         let greyMax = UInt32((1 << min(planes, 8)) - 1)
         for y in 0 ..< height {
@@ -212,10 +201,10 @@ public struct ILBMPicture: Sendable {
                         let level = UInt8(min(value, greyMax) * 255 / max(greyMax, 1))
                         color = Color(level, level, level)
                     } else if mode == .extraHalfBrite && value >= 32 {
-                        let base = Self.entry(palette, Int(value) - 32, &outOfPalette)
+                        let base = Self.entry(palette, Int(value) - 32)
                         color = Color(base.r >> 1, base.g >> 1, base.b >> 1)
                     } else {
-                        color = Self.entry(palette, Int(value), &outOfPalette)
+                        color = Self.entry(palette, Int(value))
                     }
                     if masking == 2 && Int(value) == transparentIndex { alpha = 0 }
                 case .ham(let hamPlanes):
@@ -232,7 +221,7 @@ public struct ILBMPicture: Sendable {
                             let level = UInt8(data * 255 / ((1 << dataBits) - 1))
                             hold = Color(level, level, level)
                         } else {
-                            hold = Self.entry(palette, Int(data), &outOfPalette)
+                            hold = Self.entry(palette, Int(data))
                         }
                     case 1: hold = Color(hold.r, hold.g, modify(hold.b))
                     case 2: hold = Color(modify(hold.r), hold.g, hold.b)
@@ -254,11 +243,6 @@ public struct ILBMPicture: Sendable {
                 if alpha == 0 { transparent = true }
             }
         }
-        if planes == 32 && mode == .trueColor {
-            // the alpha byte lives in planes 24 to 31, past what `values` holds
-            problems.append("The alpha planes of a 32-bit picture are ignored.")
-        }
-        if outOfPalette { problems.append("Some pixels use colours past the palette: they are black.") }
 
         self.width = width
         self.height = height
@@ -276,7 +260,6 @@ public struct ILBMPicture: Sendable {
         self.cycles = mode == .indexed || mode == .chunky || mode == .extraHalfBrite
             ? form.all("CRNG").compactMap { Self.cycle($0, paletteCount: palette.count) } : []
         self.pixels = rgba
-        self.problems = problems
     }
 
     /// The size the picture is shown at, in pixels, with its pixel aspect applied:
@@ -313,46 +296,22 @@ public struct ILBMPicture: Sendable {
         return (0 ..< count).map { Color(widen(bytes[$0 * 3]), widen(bytes[$0 * 3 + 1]), widen(bytes[$0 * 3 + 2])) }
     }
 
-    static func entry(_ palette: [Color], _ index: Int, _ outOfPalette: inout Bool) -> Color {
-        if index < palette.count { return palette[index] }
-        outOfPalette = true
-        return Color(0, 0, 0)
+    /// A palette entry; black past the end of the palette.
+    static func entry(_ palette: [Color], _ index: Int) -> Color {
+        index < palette.count ? palette[index] : Color(0, 0, 0)
     }
 
     /// ByteRun1, the IFF run-length code: a signed count byte n, then n + 1 bytes to
-    /// copy (n ≥ 0) or one byte to repeat 1 - n times (n < 0; -128 is nothing). Runs
-    /// may cross rows, as many writers let them. Returns up to `count` bytes and how
-    /// many there are: fewer when the input ends first.
-    static func unpackByteRun1(_ source: [UInt8], count: Int) -> ([UInt8], Int) {
-        var out = [UInt8]()
-        out.reserveCapacity(count)
-        var i = 0
-        while out.count < count && i < source.count {
-            let n = Int(Int8(bitPattern: source[i]))
-            i += 1
-            if n >= 0 {
-                let take = min(n + 1, source.count - i, count - out.count)
-                out += source[i ..< i + take]
-                i += n + 1
-            } else if n != -128, i < source.count {
-                out += repeatElement(source[i], count: min(1 - n, count - out.count))
-                i += 1
-            }
-        }
-        return (out, out.count)
-    }
-
-    /// ByteRun1 one row at a time, each row compressed on its own: a run longer than
-    /// what is left of the row fills it and its overflow is skipped, so a pad byte
-    /// compressed into the row's last run does not shift the next row. Returns the
-    /// rows, zero-filled from the first one the input could not finish, and how many
-    /// it finished.
-    static func unpackByteRun1Rows(_ source: [UInt8], rowLength: Int, rows: Int) -> ([UInt8], Int) {
+    /// copy (n ≥ 0) or one byte to repeat 1 - n times (n < 0; -128 is nothing), into
+    /// `rows` rows of `rowLength` bytes. A run longer than what is left of its row fills
+    /// the row and its overflow is skipped (one row of the whole body lets runs cross
+    /// rows, as many ILBM writers do). Returns the rows, zero-filled where the input
+    /// ran out, and how many bytes it decoded before then.
+    static func unpackByteRun1(_ source: [UInt8], rowLength: Int, rows: Int) -> ([UInt8], Int) {
         var out = [UInt8]()
         out.reserveCapacity(rowLength * rows)
         var i = 0
-        var complete = 0
-        var ranOut = false
+        var decoded: Int?
         for _ in 0 ..< rows {
             var filled = 0
             while filled < rowLength && i < source.count {
@@ -371,13 +330,11 @@ public struct ILBMPicture: Sendable {
                 }
             }
             if filled < rowLength {
-                ranOut = true
+                decoded = decoded ?? out.count
                 out += repeatElement(0, count: rowLength - filled)
-            } else if !ranOut {
-                complete += 1
             }
         }
-        return (out, complete)
+        return (out, decoded ?? out.count)
     }
 
     /// One stored pixel in screen units (see `units`): from the `CAMG` mode bits

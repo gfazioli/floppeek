@@ -13,7 +13,6 @@ public struct PicturePreviewView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The fade-in's steps still to go: the black over the stage is `fade / 8`.
     @State private var fade = 8
-    @State private var hovered: Int?
 
     public init(picture: ILBMPicture) {
         self.picture = picture
@@ -63,7 +62,7 @@ public struct PicturePreviewView: View {
             let fit = Self.fit(picture, in: stage, scale: displayScale)
             VStack(spacing: 0) {
                 stageView(stage, fit)
-                PicturePanel(picture: picture, reduced: fit.reduced, width: space.size.width, hovered: $hovered)
+                PicturePanel(picture: picture, reduced: fit.reduced, width: space.size.width)
                     .frame(height: panel)
             }
         }
@@ -112,7 +111,8 @@ private struct PicturePanel: View {
     let picture: ILBMPicture
     let reduced: Bool
     let width: CGFloat
-    @Binding var hovered: Int?
+    /// The swatch under the pointer: here, so a hover redraws the panel, not the picture
+    @State private var hovered: Int?
 
     var body: some View {
         let swatches = picture.swatches

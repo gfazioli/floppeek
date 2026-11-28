@@ -10,54 +10,33 @@ import QuickLookThumbnailing
 final class ThumbnailProvider: QLThumbnailProvider {
     override func provideThumbnail(for request: QLFileThumbnailRequest,
                                    _ handler: @escaping (QLThumbnailReply?, (any Error)?) -> Void) {
-        let url = request.fileURL
-        let maximum = request.maximumSize
-        let type: String?
-        do {
-            type = try AmigaFile.iffType(of: url)
-        } catch {
-            handler(nil, error)
-            return
-        }
-        guard let type else {
-            // The root block's name only: the Finder asks once per file in a window,
-            // and the directories are not needed for a label.
-            let label: String
-            do {
-                label = try DiskPreview.label(for: url)
-            } catch {
-                // Not a floppy image: let Quick Look draw its generic icon.
-                handler(nil, error)
-                return
-            }
-            handler(QLThumbnailReply(contextSize: maximum, currentContextDrawing: { () -> Bool in
-                FloppyIcon.draw(in: CGRect(origin: .zero, size: maximum), label: label)
-                return true
-            }), nil)
-            return
-        }
-        let scale = request.scale
+        let maximum = request.maximumSize, scale = request.scale
         let square = CGSize(width: min(maximum.width, maximum.height), height: min(maximum.width, maximum.height))
-        switch try? AmigaFile(url: url) {
-        case .picture(let picture):
-            let size = IFFThumbnail.pictureContextSize(picture, maximum: maximum, scale: scale)
+        func reply(_ size: CGSize, _ draw: @escaping (CGRect) -> Void) {
             handler(QLThumbnailReply(contextSize: size, currentContextDrawing: { () -> Bool in
-                IFFThumbnail.drawPicture(picture, in: CGRect(origin: .zero, size: size), scale: scale)
+                draw(CGRect(origin: .zero, size: size))
                 return true
             }), nil)
-        case .sound(let sound):
-            handler(QLThumbnailReply(contextSize: square, currentContextDrawing: { () -> Bool in
-                IFFThumbnail.drawSound(sound, in: CGRect(origin: .zero, size: square), scale: scale)
-                return true
-            }), nil)
-        case .unreadable where ["ILBM", "PBM ", "8SVX"].contains(type):
-            handler(QLThumbnailReply(contextSize: square, currentContextDrawing: { () -> Bool in
-                IFFThumbnail.drawGuru(type: type, in: CGRect(origin: .zero, size: square), scale: scale)
-                return true
-            }), nil)
-        default:
-            // An IFF of another type, or one too large to read: the Finder's own icon
-            handler(nil, IFFError.unsupportedType(type))
+        }
+        do {
+            switch try AmigaFile.thumbnail(url: request.fileURL) {
+            case .disk(let label):
+                reply(maximum) { FloppyIcon.draw(in: $0, label: label) }
+            case .picture(let picture):
+                reply(IFFThumbnail.pictureContextSize(picture, maximum: maximum, scale: scale)) {
+                    IFFThumbnail.drawPicture(picture, in: $0, scale: scale)
+                }
+            case .sound(let sound):
+                reply(square) { IFFThumbnail.drawSound(sound, in: $0, scale: scale) }
+            case .guru(let type):
+                reply(square) { IFFThumbnail.drawGuru(type: type, in: $0, scale: scale) }
+            case nil:
+                // An IFF of another type: the Finder's own icon
+                handler(nil, IFFError.notIFF)
+            }
+        } catch {
+            // Neither a floppy image nor an IFF file: Quick Look draws its generic icon
+            handler(nil, error)
         }
     }
 }

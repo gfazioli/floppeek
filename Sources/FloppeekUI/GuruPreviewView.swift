@@ -7,20 +7,14 @@ import SwiftUI
 /// "Guru Meditation" is used as words, in Topaz, as "Amiga" is.
 public struct GuruPreviewView: View {
     private let diagnosis: IFFDiagnosis
-    private let listing: AttributedString
+    private let listing: ListingText
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The frame's blinks still to go; red when even.
     @State private var blink = 12
 
     public init(diagnosis: IFFDiagnosis) {
         self.diagnosis = diagnosis
-        var text = AttributedString()
-        for (index, line) in diagnosis.lines.enumerated() {
-            var run = AttributedString((index > 0 ? "\n" : "") + line.text)
-            run.foregroundColor = line.highlighted ? Workbench.orange : Workbench.white
-            text += run
-        }
-        listing = text
+        listing = ListingText(diagnosis.lines)
     }
 
     public var body: some View {
@@ -30,17 +24,9 @@ public struct GuruPreviewView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(diagnosis.summary).foregroundStyle(Workbench.orange)
                     if let header = diagnosis.header { Text(header).foregroundStyle(Workbench.white) }
-                    GeometryReader { space in
-                        ScrollView([.vertical, .horizontal]) {
-                            Text(listing)
-                                .lineSpacing(2)
-                                .fixedSize()
-                                .textSelection(.enabled)
-                                .frame(minWidth: space.size.width, minHeight: space.size.height, alignment: .topLeading)
-                        }
-                    }
+                    listing
                 }
-                .font(Topaz.font(16))
+                .font(Topaz.font(DiskPreviewView.fontSize))
                 .padding(12)
             }
             .padding(16)

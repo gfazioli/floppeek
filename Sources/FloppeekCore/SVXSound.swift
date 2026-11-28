@@ -24,7 +24,6 @@ public struct SVXSound: Sendable {
     public let author: String?
     public let copyright: String?
     public let annotations: [String]
-    public let problems: [String]
     /// The samples the header promises for the first octave: more than `sampleCount`
     /// when the body ends early, so the waveform shows where the sound is cut.
     public let promisedSamples: Int
@@ -72,8 +71,6 @@ public struct SVXSound: Sendable {
         // all of the right, each compressed on its own.
         let chan = form.chunk("CHAN").map { be32([UInt8]($0), 0) } ?? 2
         let stereo = chan == 6
-        var problems: [String] = []
-        if form.truncated { problems.append("The file ends early: the sound is cut short.") }
 
         let halves: [[UInt8]] = stereo
             ? [Array(packed.prefix(packed.count / 2)), Array(packed.dropFirst(packed.count / 2))]
@@ -89,12 +86,7 @@ public struct SVXSound: Sendable {
         // more than the body holds, gets the whole body.
         let available = channels.map(\.count).min() ?? 0
         if available == 0 {
-            let body = form.chunks.first { $0.id == "BODY" }
-            if let body, body.isTruncated {
-                throw IFFError.unreadable(IFFFault("A chunk runs past the end of the file.", "Nothing after it can be read.",
-                                                   chunk: "BODY", comment: "\(body.declaredLength) bytes declared, \(body.data.count) in the file"))
-            }
-            throw IFFError.unreadable(IFFFault("An empty BODY chunk.", "The sound has no samples.", chunk: "BODY", comment: "no samples"))
+            throw IFFError.unreadable(form.emptyBodyFault("An empty BODY chunk.", "The sound has no samples.", comment: "no samples"))
         }
         var oneShot = oneShotHi, repeatCount = repeatHi
         let firstOctave = oneShotHi + repeatHi
@@ -102,7 +94,6 @@ public struct SVXSound: Sendable {
             oneShot = available
             repeatCount = 0
         } else if firstOctave > available {
-            problems.append("The header promises \(firstOctave) samples; the body holds \(available).")
             oneShot = min(oneShotHi, available)
             repeatCount = available - oneShot
         }
@@ -120,7 +111,6 @@ public struct SVXSound: Sendable {
         self.author = form.text("AUTH")
         self.copyright = form.text("(c) ")
         self.annotations = form.all("ANNO").compactMap(IFFForm.text)
-        self.problems = problems
         self.promisedSamples = max(firstOctave, oneShot + repeatCount)
     }
 
