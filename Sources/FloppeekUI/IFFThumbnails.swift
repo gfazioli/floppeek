@@ -21,26 +21,28 @@ public enum IFFThumbnail {
         public var total: CGSize { CGSize(width: picture.width, height: picture.height + rule + strip) }
     }
 
-    public static func pictureLayout(_ picture: ILBMPicture, side: CGFloat) -> PictureLayout {
+    /// Fitted within `bounds` (device pixels); the strip's thresholds and sizes follow
+    /// the longer side, `S`.
+    public static func pictureLayout(_ picture: ILBMPicture, bounds: CGSize) -> PictureLayout {
         let units = picture.unitSize
+        let side = max(bounds.width, bounds.height)
         let striped = side >= 64 && !picture.swatches.isEmpty
         let rule = striped ? max(1, (side / 128).rounded()) : 0
         let strip = striped ? max(4, (side / 16).rounded()) : 0
-        let factor = min(side / units.width, (side - strip - rule) / units.height)
+        let factor = max(0.01, min(bounds.width / units.width, (bounds.height - strip - rule) / units.height))
         let size = CGSize(width: max(1, (units.width * factor).rounded()), height: max(1, (units.height * factor).rounded()))
         return PictureLayout(picture: size, rule: rule, strip: strip, factor: factor)
     }
 
     /// The context size, in points, for `maximum` points at `scale`.
     public static func pictureContextSize(_ picture: ILBMPicture, maximum: CGSize, scale: CGFloat) -> CGSize {
-        let total = pictureLayout(picture, side: max(maximum.width, maximum.height) * scale).total
+        let total = pictureLayout(picture, bounds: CGSize(width: maximum.width * scale, height: maximum.height * scale)).total
         return CGSize(width: total.width / scale, height: total.height / scale)
     }
 
     public static func drawPicture(_ picture: ILBMPicture, in rect: CGRect, scale: CGFloat) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let side = max(rect.width, rect.height) * scale
-        let layout = pictureLayout(picture, side: side)
+        let layout = pictureLayout(picture, bounds: CGSize(width: rect.width * scale, height: rect.height * scale))
         let px = { (value: CGFloat) in value / scale }
         context.setFillColor(Workbench.nsBlack.cgColor)
         context.fill(rect)

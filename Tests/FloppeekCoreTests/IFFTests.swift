@@ -269,6 +269,28 @@ struct IFFTests {
         #expect(sound.octaves == 2 && sound.volume == 0.5)
     }
 
+    @Test func aCutStereoBodyKeepsItsChannelsApart() throws {
+        // BODY declares four samples a channel; the file ends two bytes early
+        var data = [UInt8](IFFTests.form("8SVX", [
+            ("VHDR", Self.vhdr(oneShot: 4, repeat: 0, rate: 8000)), ("CHAN", Self.be32Bytes(6)),
+            ("BODY", [1, 2, 3, 4, 10, 20, 30, 40]),
+        ]))
+        data.removeLast(2)
+        let sound = try SVXSound(data: Data(data))
+        #expect(sound.channels == [[1, 2], [10, 20]], "two whole frames, left still left")
+        #expect(sound.damage == "Damaged: 2 of 4 samples could be read")
+    }
+
+    @Test func thirtyTwoPlanesCarryAlpha() throws {
+        // one pixel; planes 0-7 red 0x11, 8-15 green 0x22, 16-23 blue 0x33, 24-31 alpha 0x80
+        let value: UInt32 = 0x8033_2211
+        let body = (0 ..< 32).flatMap { plane -> [UInt8] in [(value >> UInt32(plane)) & 1 == 1 ? 0x80 : 0, 0] }
+        let picture = try ILBMPicture(data: IFFTests.form("ILBM", [
+            ("BMHD", IFFTests.bmhd(width: 1, height: 1, planes: 32)), ("BODY", body),
+        ]))
+        #expect(picture.pixels == [0x11, 0x22, 0x33, 0x80] && picture.mode == .trueColor)
+    }
+
     @Test func aHeaderPromisingMoreThanTheBodyIsCutToTheBody() throws {
         let sound = try SVXSound(data: Self.form("8SVX", [
             ("VHDR", Self.vhdr(oneShot: 100, repeat: 100, rate: 8000)), ("BODY", [1, 2, 3]),

@@ -72,8 +72,12 @@ public struct SVXSound: Sendable {
         let chan = form.chunk("CHAN").map { be32([UInt8]($0), 0) } ?? 2
         let stereo = chan == 6
 
+        // The boundary comes from the length BODY declares, so a file cut short loses
+        // the end of the right channel instead of moving left samples into it
+        let declared = form.chunks.first { $0.id == "BODY" }?.declaredLength ?? packed.count
+        let half = declared / 2
         let halves: [[UInt8]] = stereo
-            ? [Array(packed.prefix(packed.count / 2)), Array(packed.dropFirst(packed.count / 2))]
+            ? [Array(packed.prefix(half)), Array(packed.dropFirst(half).prefix(half))]
             : [packed]
         var channels: [[Int8]] = halves.map { half in
             switch compression {
@@ -106,6 +110,8 @@ public struct SVXSound: Sendable {
         self.repeatCount = repeatCount
         self.octaves = octaves
         self.compression = compression
+        // 0 is read as unset, not as silence: a preview that played nothing at Play would
+        // look broken, and players of the time (SoX, FFmpeg) ignore the field altogether
         self.volume = volumeFixed <= 0 ? 1 : min(1, Double(volumeFixed) / 65536)
         self.name = form.text("NAME")
         self.author = form.text("AUTH")

@@ -230,6 +230,8 @@ public struct ILBMPicture: Sendable {
                     color = hold
                 case .trueColor:
                     color = Color(UInt8(value & 0xFF), UInt8(value >> 8 & 0xFF), UInt8(value >> 16 & 0xFF))
+                    // 32 planes: the top byte is alpha
+                    if planes == 32 { alpha = UInt8(value >> 24) }
                 }
                 if hasMaskPlane {
                     let maskBase = rowStart + planes * rowBytes
