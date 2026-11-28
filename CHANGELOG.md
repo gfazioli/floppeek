@@ -3,6 +3,24 @@
 Each release's notes are its section here: `scripts/release.sh` publishes the
 section under the version it releases.
 
+## 0.2.0
+
+Amiga pictures and sounds, as well as disks.
+
+- **IFF pictures.** Press Space on an `.iff`, `.ilbm` or `.lbm`: the picture fills
+  its own screen on its border colour, pixel for pixel, at the shape it had on the
+  monitor (a hires picture is not squashed), with its size, colours, screen mode and
+  palette underneath. Point at a colour to read its value.
+- **Every Amiga mode.** 2 to 256 colours, Extra Half-Brite, HAM6 and HAM8, 24-bit,
+  and Deluxe Paint's PBM pictures, compressed or not.
+- **8SVX sounds.** An `.8svx` or `.iff` sample opens as a Workbench window with its
+  waveform, the part that loops shown apart. Play it, and with Loop on hold the note
+  as an Amiga instrument would. Nothing plays until you press Play.
+- **In the Finder.** A picture's icon is the picture with a strip of its palette; a
+  sound's is a small window with its wave and its length.
+- **Broken files say why.** A file Floppeek cannot show gets a Guru Meditation with
+  a real number and the chunk at fault, instead of a blank page.
+
 ## 0.1.0
 
 The first release: Amiga disk images in the Finder.
