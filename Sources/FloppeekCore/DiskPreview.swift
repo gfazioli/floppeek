@@ -77,14 +77,15 @@ public struct DiskPreview: Sendable {
     /// The name on the floppy's label: the volume name, or the file name without its extension.
     public var label: String {
         if let volumeName, !volumeName.isEmpty { return volumeName.printable }
-        return (fileName as NSString).deletingPathExtension
+        return (fileName as NSString).deletingPathExtension.printable
     }
 
     /// The same label without reading the directories: the root block's name only.
     /// What the thumbnail asks for, once per file in a Finder window.
     public static func label(for url: URL) throws -> String {
         let name = try ADFImage(contentsOf: url).volumeName ?? ""
-        return name.isEmpty ? (url.lastPathComponent as NSString).deletingPathExtension : name.printable
+        // a file name is shown too, and a POSIX one may hold a line feed
+        return (name.isEmpty ? (url.lastPathComponent as NSString).deletingPathExtension : name).printable
     }
 }
 

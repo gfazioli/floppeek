@@ -288,6 +288,15 @@ struct ADFImageTests {
         #expect(preview.lines.contains { $0.text.hasPrefix("Re?dMe ") })
     }
 
+    @Test func aFileNameStandingInForTheLabelIsPrintable() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("two\nlines.adf")
+        try FileManager.default.copyItem(at: Self.fixture("ndos"), to: url)
+        #expect(try DiskPreview.label(for: url) == "two?lines")
+        #expect(try DiskPreview(url: url).label == "two?lines")
+    }
+
     @Test func thumbnailLabelReadsTheRootBlockOnly() throws {
         #expect(try DiskPreview.label(for: Self.fixture("ffs")) == "Floppeek FFS")
         #expect(try DiskPreview.label(for: Self.fixture("ndos")) == "ndos")
