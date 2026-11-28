@@ -29,7 +29,9 @@ public enum IFFThumbnail {
         let striped = side >= 64 && !picture.swatches.isEmpty
         let rule = striped ? max(1, (side / 128).rounded()) : 0
         let strip = striped ? max(4, (side / 16).rounded()) : 0
-        let factor = max(0.01, min(bounds.width / units.width, (bounds.height - strip - rule) / units.height))
+        // no floor here: a 4096-pixel picture in a 16-point icon needs less than 1 %;
+        // the one-pixel minimum is on the result
+        let factor = max(0, min(bounds.width / units.width, (bounds.height - strip - rule) / units.height))
         let size = CGSize(width: max(1, (units.width * factor).rounded()), height: max(1, (units.height * factor).rounded()))
         return PictureLayout(picture: size, rule: rule, strip: strip, factor: factor)
     }
