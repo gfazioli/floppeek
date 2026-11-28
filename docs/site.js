@@ -83,7 +83,8 @@
         palette.addEventListener("blur", () => show(-1));
         palette.addEventListener("keydown", (event) => {
             const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
-            let next = step ? Math.max(0, current) + (current < 0 ? 0 : step) : event.key === "Home" ? 0 : event.key === "End" ? swatches.length - 1 : null;
+            // the first arrow selects colour 0, the next ones step
+            const next = step ? (current < 0 ? 0 : current + step) : event.key === "Home" ? 0 : event.key === "End" ? swatches.length - 1 : null;
             if (next === null) return;
             event.preventDefault();
             show(Math.max(0, Math.min(swatches.length - 1, next)));
