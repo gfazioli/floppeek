@@ -89,8 +89,9 @@ the network, and Floppeek collects nothing.
 
 ## Coming next
 
-One slice at a time: IFF/ILBM pictures (loose and inside disks), tracker modules
-(`.mod`, `.xm`, `.s3m`, `.it`) with their patterns and sound, then Commodore 64 files.
+What is planned, and what people have asked for, is in the
+[issues](https://github.com/gfazioli/floppeek/issues): Amiga pictures and sounds,
+tracker modules, the Commodore 64. Ask for a format there.
 [Releases](https://github.com/gfazioli/floppeek/releases) say what each version adds.
 
 ## Build from source
