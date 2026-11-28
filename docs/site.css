@@ -9,6 +9,20 @@
     font-display: swap;
 }
 
+/* Until Topaz arrives, a local monospace cut to its cell (half an em wide, the line
+   its own height), so text wraps where it will wrap in Topaz and the swap moves
+   nothing: without it the hero reflowed, a layout shift of 0.195 on a phone. The
+   values are the Amiga Assembly Library site's, measured on the same font. */
+@font-face {
+    font-family: "Topaz fallback";
+    src: local("Menlo"), local("Menlo Regular"), local("Courier New"), local("Droid Sans Mono"),
+         local("DejaVu Sans Mono"), local("Liberation Mono");
+    size-adjust: 83.3%;
+    ascent-override: 100%;
+    descent-override: 0%;
+    line-gap-override: 0%;
+}
+
 :root {
     --blue: #0055aa;
     --blue-deep: #003a78;
@@ -16,7 +30,7 @@
     --white: #ffffff;
     --orange: #ff8800;
     --grey: #d3dae6;   /* 5.2:1 on the blue, 14.6:1 on the black */
-    --topaz: "Topaz", ui-monospace, "SF Mono", Menlo, monospace;
+    --topaz: "Topaz", "Topaz fallback", ui-monospace, "SF Mono", Menlo, monospace;
     --gutter: clamp(16px, 4vw, 40px);
     color-scheme: dark;
 }
