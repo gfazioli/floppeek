@@ -13,6 +13,33 @@ public enum Workbench {
     public static let black = Color(nsColor: nsBlack)
     public static let orange = Color(nsColor: nsOrange)
     public static let white = Color.white
+
+    /// Beyond the four, for the IFF previews' controls (the site's own hover colours)
+    /// and the Guru alert, which ran on its own display, red on true black.
+    public static let orangeLit = Color(red: 0xFF / 255, green: 0xA0 / 255, blue: 0x33 / 255)
+    public static let blueDeep = Color(red: 0x00 / 255, green: 0x3A / 255, blue: 0x78 / 255)
+    public static let grey = Color(red: 0xD3 / 255, green: 0xDA / 255, blue: 0xE6 / 255)
+    public static let nsGuruRed = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+    public static let guruRed = Color(nsColor: nsGuruRed)
+    public static let guruBlack = Color.black
+}
+
+/// The ghost dither: 2 pt cells, Workbench blue on Workbench black, counted from the
+/// top left of what it fills. The machine ghosted what was not available with it: a
+/// sound's repeat part, a picture's rows that could not be read.
+struct GhostDither: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Workbench.black))
+            var path = Path()
+            for row in 0 ..< Int((size.height / 2).rounded(.up)) {
+                for column in stride(from: row % 2, to: Int((size.width / 2).rounded(.up)), by: 2) {
+                    path.addRect(CGRect(x: CGFloat(column) * 2, y: CGFloat(row) * 2, width: 2, height: 2))
+                }
+            }
+            context.fill(path, with: .color(Workbench.blue))
+        }
+    }
 }
 
 /// Topaz, the Amiga's system font (the a1200 TrueType by dMG, GPL with the font

@@ -9,7 +9,9 @@ import AppKit
 import QuickLookThumbnailing
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
 let out = URL(fileURLWithPath: CommandLine.arguments[2])
-let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 256, height: 256), scale: 2, representationTypes: .thumbnail)
+// An optional third argument: the side in points (256 by default), asked for at 2x
+let side = CommandLine.arguments.count > 3 ? Double(CommandLine.arguments[3]) ?? 256 : 256
+let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: side, height: side), scale: 2, representationTypes: .thumbnail)
 let done = DispatchSemaphore(value: 0)
 QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, error in
     if let rep {
