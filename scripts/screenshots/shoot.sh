@@ -20,7 +20,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UIV="${UIV:-$ROOT/../scripts/uiverify/uiv.sh}"
-[ -x "$UIV" ] || UIV="$HOME/Lavoro/GitHub/MacOS/scripts/uiverify/uiv.sh"
+[ -x "$UIV" ] || UIV="$HOME/Lavoro/Undolog/MacOS/scripts/uiverify/uiv.sh"
 [ -x "$UIV" ] || { echo "shoot.sh: uiverify not found (set UIV)" >&2; exit 1; }
 OUT="$ROOT/docs/screenshots"
 DISKS="$ROOT/build/screenshots/Amiga Disks"
