@@ -1,0 +1,7 @@
+{
+  "//": "This repository's own commands, for Undolog Desk (Comandi: Verifica runs verify, Riordina runs settle, from the root). verify is AGENTS.md's swift test, the readers against independent writers. dev is left out: bundle.sh --register installs a Quick Look build on this Mac. settle removes SwiftPM's .build only: build/ holds the registered Floppeek.app, and removing a registered build hangs every thumbnail request (AGENTS.md), so it stays.",
+  "setup": [],
+  "verify": ["swift test"],
+  "dev": [],
+  "settle": ["rm -rf ./.build"]
+}
