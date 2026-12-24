@@ -186,6 +186,12 @@ struct ADFImageTests {
             #expect(volume.entries.count == 7)
             #expect(volume.problems.contains("Block \(header / 512): its comment is not in block \(target)"))
         }
+        // Its own block, but not of the comment type.
+        var otherType = data
+        otherType[Int(comment) * 512 + 3] = 16
+        let retyped = try ADFImage(data: otherType).volume()
+        #expect(retyped.entries.first { $0.name == name }?.comment == "")
+        #expect(retyped.problems == ["Block \(base / 512): its comment is not in block \(comment)"])
         // A comment block that does not add up is shown, and said to be wrong.
         var altered = data
         altered[Int(comment) * 512 + 0x19] = UInt8(ascii: "X")
@@ -210,6 +216,49 @@ struct ADFImageTests {
         let commented = try #require(try ADFImage(data: longComment).volume().entries.first { $0.id == entry.id })
         #expect(commented.name == "ReadMe")
         #expect(commented.comment.count == 110 - "ReadMe".count)
+        // In a block of its own a comment has no more room than AmigaDOS gives it.
+        let (apart, apartBase) = try Self.longNameEntry("Thirty-one characters of a name+", in: data)
+        var ownBlock = data
+        ownBlock[Int(try ADFImage(data: data).long(at: apartBase + 0x1B8)) * 512 + 0x18] = 255
+        let own = try #require(try ADFImage(data: ownBlock).volume().entries.first { $0.id == apart.id })
+        #expect(own.comment.hasPrefix(Self.longestComment))
+        #expect(own.comment.count == 79)
+    }
+
+    /// Links have the long-name header too. xdftool writes none, so two files of the
+    /// fixture are turned into links: the fields a link uses are where they always were.
+    @Test func linksOnLongNameDisks() throws {
+        var data = try Data(contentsOf: Self.fixture("lnfs-ffs"))
+        let (hard, hardBase) = try Self.longNameEntry("Thirty-one characters of a name", in: data)
+        let (_, softBase) = try Self.longNameEntry("Empty", in: data)
+        let (readMe, _) = try Self.longNameEntry("ReadMe", in: data)
+        func write(_ value: UInt32, at offset: Int) {
+            data.replaceSubrange(offset..<offset + 4, with: withUnsafeBytes(of: value.bigEndian, Array.init))
+        }
+        write(UInt32(bitPattern: -4), at: hardBase + 0x1FC)
+        write(readMe.id, at: hardBase + 0x1D4)
+        write(3, at: softBase + 0x1FC)
+        data.replaceSubrange(softBase + 0x18..<softBase + 0x1F, with: Array("Work:c\0".utf8))
+        let entries = try ADFImage(data: data).volume().entries
+        let hardLink = try #require(entries.first { $0.id == hard.id })
+        #expect(hardLink.name == hard.name)
+        #expect(hardLink.kind == .hardLink(to: readMe.id))
+        #expect(hardLink.size == readMe.size)
+        #expect(hardLink.comment == Self.longestComment)
+        #expect(hardLink.date == hard.date)
+        #expect(entries.first { $0.name == "Empty" }?.kind == .softLink(target: "Work:c"))
+    }
+
+    /// SplitMix64: the same damage on every run, so a failure can be run again.
+    struct SeededGenerator: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
     }
 
     /// A long name is shown whole: it pushes the columns of its own row only.
@@ -233,7 +282,8 @@ struct ADFImageTests {
         let headers = try sound.volume().flattened().map { Int($0.entry.id) }
         let comments = headers.map { Int(sound.long(at: $0 * 512 + 0x1B8)) }.filter { 2..<1760 ~= $0 }
         let blocks = [880] + headers + comments
-        var generator = SystemRandomNumberGenerator()
+        var generator = SeededGenerator(state: 9)
+        var listed = 0
         for _ in 0..<400 {
             var data = original
             for _ in 0..<Int.random(in: 1...12, using: &generator) {
@@ -242,9 +292,11 @@ struct ADFImageTests {
             }
             let image = try ADFImage(data: data)
             guard let volume = try? image.volume() else { continue } // the root block's type was hit
+            listed += 1
             #expect(!Listing.lines(for: volume).isEmpty)
             for (_, entry) in volume.flattened() { _ = try? image.contents(of: entry) }
         }
+        #expect(listed > 300, "only \(listed) of 400 were listed")
     }
 
     // MARK: Not a DOS disk, not an ADF

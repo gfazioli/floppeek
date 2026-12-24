@@ -12,8 +12,8 @@
 #   XDFTOOL=.venv/bin/xdftool scripts/make-fixtures.sh
 #
 # Writes Tests/FloppeekCoreTests/Fixtures/{ofs,ffs,ffs-hd,ffs-82cyl,lnfs-ofs,lnfs-ffs,ndos}.adf
-# and, beside
-# each DOS disk, xdftool's own listing (<name>.list.txt) for a human to compare.
+# and, beside each DOS disk, xdftool's own listing (<name>.list.txt) for a human to
+# compare.
 
 set -euo pipefail
 
