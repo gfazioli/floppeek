@@ -63,7 +63,7 @@ Floppeek needs macOS 15 Sequoia or later, on Apple silicon or Intel.
 | No file system: most games and demos, which boot their own loader | The boot block, in hex, and whether it boots |
 
 <p align="center">
-  <img src="docs/screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, each with its size, protection bits, date and comment" width="620" />
+  <img src="docs/screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, with sizes, protection bits, dates and comments" width="620" />
 </p>
 
 <p align="center">

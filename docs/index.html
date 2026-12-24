@@ -77,7 +77,7 @@
         /* ---------- Screens ---------- */
         .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 36px; align-items: start; }
         /* an odd last one sits in the middle of the two columns, not alone on the left */
-        @media (min-width: 1000px) { .screens > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 18px); } }
+        @media (min-width: 953px) { .screens > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 18px); } }
         figure.window { margin: 0; }
         figure.window figcaption { padding: 12px 16px; background: var(--white); color: var(--black); border-top: 3px solid var(--black); font-size: 16px; }
 
@@ -429,7 +429,7 @@
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">OFS · FFS · DD · HD</span><span class="drag"></span><span class="gadget depth"></span></div>
-                    <div class="window-body"><p>The Old and the Fast File System, with file names of up to 107 characters on the disks of AmigaOS 3.1.4 and later. Double and high density, and dumps of up to 84 cylinders.</p></div>
+                    <div class="window-body"><p>The Old and the Fast File System, with names of up to 107 characters on disks formatted for long names (AmigaOS 3.1.4 and later). Double and high density, and dumps of up to 84 cylinders.</p></div>
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">By its contents</span><span class="drag"></span><span class="gadget depth"></span></div>
@@ -487,9 +487,9 @@
                 <figure class="window shot">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Long Names.adf</span><span class="drag"></span><span class="gadget depth"></span></div>
                     <div class="window-body">
-                        <img src="screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, each with its size, protection bits, date and comment" width="1500" height="1094" loading="lazy">
+                        <img src="screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, with sizes, protection bits, dates and comments" width="1500" height="1094" loading="lazy">
                     </div>
-                    <figcaption>Long file names, whole, on an AmigaOS 3.1.4 disk.</figcaption>
+                    <figcaption>Long file names, shown whole: AmigaOS 3.1.4 and later.</figcaption>
                 </figure>
             </div>
         </section>
