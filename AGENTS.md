@@ -125,8 +125,14 @@ Local builds are arm64 only; `--release` builds universal.
 - **A registered build outlives its worktree**: removing a worktree whose build was
   registered left its `FloppeekThumbnail` process running from the deleted path, and
   launchd kept that bootstrap ("Attempt to re-bootstrap service from different path"):
-  every thumbnail request hung, generic icons in the Finder. Register another build
-  (`scripts/bundle.sh --register`) and `kill` the old process first.
+  every thumbnail request hung, generic icons in the Finder. Registering another build
+  and killing the extension is not enough: launchd keeps the path for the process of
+  `com.apple.quicklook.ThumbnailsAgent`, so it should go when that agent restarts (log
+  out and in; inferred, not tried yet). Unregistering the old copy (`lsregister -u`)
+  makes the extension crash until that copy is registered again. So the worktree goes
+  last: register `main`'s build, log out and in, draw an icon with
+  `scripts/thumbnail.swift`, and remove it once `pgrep -fl FloppeekThumbnail` names
+  `main`'s copy.
 - **`qlmanage -p` titles its window `[DEBUG] <file>`**: preview shots are cropped
   inside the frame.
 
