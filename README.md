@@ -59,9 +59,12 @@ Floppeek needs macOS 15 Sequoia or later, on Apple silicon or Intel.
 
 | The disk | The preview |
 | --- | --- |
-| AmigaDOS, OFS or FFS, double or high density (dumps up to 84 cylinders) | Every drawer and file, sizes, protection bits (`hsparwed`), dates, comments, links, the blocks used |
+| AmigaDOS, OFS or FFS, long file names included (DOS\6 and DOS\7, AmigaOS 3.1.4 and later), double or high density (dumps up to 84 cylinders) | Every drawer and file, sizes, protection bits (`hsparwed`), dates, comments, links, the blocks used |
 | No file system: most games and demos, which boot their own loader | The boot block, in hex, and whether it boots |
-| Long file names (DOS\6 and DOS\7, OS 3.2) | Recognised, not read yet |
+
+<p align="center">
+  <img src="docs/screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, each with its size, protection bits, date and comment" width="620" />
+</p>
 
 <p align="center">
   <img src="docs/screenshots/preview-demo.png" alt="The preview of a demo disk with no file system: its boot block in hex, with the text it carries" width="620" />

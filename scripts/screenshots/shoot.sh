@@ -2,9 +2,9 @@
 #
 # shoot.sh — the screenshots the README and the page show, taken by window id.
 #
-#   XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|demo|picture|hires|sound|guru|app]
+#   XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|long|demo|picture|hires|sound|guru|app]
 #
-# Writes docs/screenshots/{finder,preview-work-disk,preview-demo,preview-picture,
+# Writes docs/screenshots/{finder,preview-work-disk,preview-long-names,preview-demo,preview-picture,
 # preview-picture-hires,preview-sound,preview-guru,app}.png from the demo disks
 # disks.sh makes and the demo pictures and sounds iff.sh makes (never a real file), with the extensions macOS has
 # registered: the script prints which copy that is, so an image of an old build is
@@ -104,6 +104,7 @@ preview() { # <file> <out> <expected raw "W H"> [seconds to wait first]
     "$CROP" "$raw" "$OUT/$2" 20 92 $(( ${size% *} - 40 )) $(( ${size#* } - 112 ))
 }
 want work && preview "$DISKS/Work Disk.adf" preview-work-disk.png "1540 1206"
+want long && preview "$DISKS/Long Names.adf" preview-long-names.png "1540 1206"
 want demo && preview "$DISKS/Starfield Demo.adf" preview-demo.png "1540 1206"
 want picture && preview "$IFF/Sunset.iff" preview-picture.png "1540 1298"
 want hires && preview "$IFF/Sunset hires.iff" preview-picture-hires.png "1540 1298"

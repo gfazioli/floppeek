@@ -1,0 +1,13 @@
+Floppeek Long FFS                                VOLUME  --------  24.12.2026 14:43:43.00  DOS7:ffs+intl+longname #512
+  A drawer with a name well past the old thirty characters            DIR  ----rwed  24.12.2026 14:43:43.00  
+    A name of one hundred and seven characters, the longest that long file name disks of AmigaDOS can hold.text          50000  ----rwed  29.02.1992 12:00:00.00  Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry.
+    Another drawer whose comment has a block of its own            DIR  ----rwed  24.12.2026 14:43:43.00  Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry.
+  A name of one hundred and seven characters, the longest that long file name disks of AmigaDOS can hold.text             69  ----rwed  31.12.1999 23:59:59.00  
+  Empty                                               0  ----rwed  24.12.2026 14:43:43.00  
+  ReadMe                                             69  ----rw--  02.01.1990 03:04:05.00  Read me first
+  Thirty-one characters of a name                  1200  ----rwed  24.12.2026 14:43:43.00  Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry.
+  Thirty-one characters of a name+                  500  ----rwed  24.12.2026 14:43:43.00  Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry.
+  Übersicht der längsten Dateinamen auf dieser Diskette             69  ----rwed  24.12.2026 14:43:43.00  
+sum:           119   59Ki         60928
+data:          105   52Ki         53760  88.24%
+fs:             14  7.0Ki          7168  11.76%

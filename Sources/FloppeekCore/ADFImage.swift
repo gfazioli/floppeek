@@ -9,8 +9,6 @@ public enum ADFError: Error, Equatable, Sendable {
     case notDOS
     /// A block the file system points at is not what it should be.
     case badBlock(UInt32, String)
-    /// A file system variant Floppeek does not read yet.
-    case unsupported(String)
 }
 
 /// One file, directory or link on a disk.
@@ -138,24 +136,19 @@ public struct ADFImage: Sendable {
 
     /// The volume name from the root block alone, without reading the directories:
     /// all a thumbnail needs. Nil for a non-DOS disk or an unreadable root block.
-    /// The long-name file systems keep the root block's name where the others do.
     public var volumeName: String? {
         guard dosType != nil, let (root, _) = try? rootBlock() else { return nil }
         return root.bcplString(at: Offset.name, max: 30)
     }
 
     /// Reads the whole directory tree. Throws `.notDOS` for a disk whose boot block
-    /// does not say DOS, `.badBlock` when there is no root block (most game disks:
-    /// a DOS boot block, which Kickstart needs to boot them, and a loader of their
-    /// own), and `.unsupported` for the long-name file systems.
+    /// does not say DOS, and `.badBlock` when there is no root block (most game
+    /// disks: a DOS boot block, which Kickstart needs to boot them, and a loader of
+    /// their own).
     public func volume() throws -> ADFVolume {
         guard let dosType else { throw ADFError.notDOS }
-        // No root block first: a game disk with a DOS\7 boot block is still a game disk.
         let (root, formatted) = try rootBlock()
-        // DOS\6 and DOS\7 (OS 3.2) keep name and comment together and move the
-        // date: read with this layout they list blank names.
-        guard !dosType.hasLongNames else { throw ADFError.unsupported("long file names (\(dosType.name))") }
-        var walk = TreeWalk(image: self, visited: [root.number])
+        var walk = TreeWalk(image: self, longNames: dosType.hasLongNames, visited: [root.number])
         if !root.checksumIsValid { walk.problems.append("Root block \(root.number): bad checksum") }
         let entries = walk.directory(root, depth: 0)
         let used = usedBlocks(root: root, formatted: formatted, problems: &walk.problems)
@@ -197,6 +190,8 @@ public struct ADFImage: Sendable {
     /// stops at the second visit) and what was skipped on the way.
     private struct TreeWalk {
         let image: ADFImage
+        /// The entries' headers have the long-name layout. The root block never has.
+        let longNames: Bool
         var visited: Set<UInt32>
         var problems: [String] = []
 
@@ -258,15 +253,42 @@ public struct ADFImage: Sendable {
                 problems.append("Block \(header.number): unknown entry type \(secondary)")
                 return nil
             }
+            let (name, comment) = longNames ? longNameAndComment(header) : (
+                header.bcplString(at: Offset.name, max: 30),
+                header.bcplString(at: Offset.comment, max: Self.commentMax))
             return ADFEntry(
                 id: header.number,
-                name: header.bcplString(at: Offset.name, max: 30),
+                name: name,
                 kind: kind,
                 size: size,
                 protection: Protection(rawValue: header.long(at: Offset.protection)),
-                date: header.date(at: Offset.date),
-                comment: header.bcplString(at: Offset.comment, max: 79),
+                date: header.date(at: longNames ? Offset.longNameDate : Offset.date),
+                comment: comment,
                 children: children)
+        }
+
+        /// The longest comment AmigaDOS keeps, in a header or in a block of its own.
+        static let commentMax = 79
+
+        /// DOS\6 and DOS\7 keep the name and the comment as two BCPL strings, one
+        /// after the other in one field. An empty comment there can also mean that
+        /// the two did not fit: the comment is then in a block of its own, which
+        /// names this header as its owner.
+        mutating func longNameAndComment(_ header: Block) -> (name: String, comment: String) {
+            let room = Offset.nameAndCommentSize - 2 // the two length bytes
+            let nameLength = min(header.byte(at: Offset.nameAndComment), room)
+            let name = header.bcplString(at: Offset.nameAndComment, max: room)
+            let comment = header.bcplString(at: Offset.nameAndComment + 1 + nameLength, max: room - nameLength)
+            let number = header.long(at: Offset.commentBlock)
+            guard comment.isEmpty, number != 0 else { return (name, comment) }
+            guard let block = try? image.block(number),
+                  block.long(at: Offset.type) == BlockType.comment,
+                  block.long(at: Offset.headerKey) == header.number else {
+                problems.append("Block \(header.number): its comment is not in block \(number)")
+                return (name, "")
+            }
+            if !block.checksumIsValid { problems.append("Comment block \(number): bad checksum") }
+            return (name, block.bcplString(at: Offset.commentBlockText, max: Self.commentMax))
         }
     }
 
@@ -374,9 +396,11 @@ public struct ADFImage: Sendable {
             image.data[(base + offset)..<(base + offset + count)]
         }
 
+        func byte(at offset: Int) -> Int { Int(image.data[base + offset]) }
+
         /// A BCPL string: a length byte, then ISO Latin-1 characters.
         func bcplString(at offset: Int, max: Int) -> String {
-            let length = min(Int(image.data[base + offset]), max)
+            let length = min(byte(at: offset), max)
             return String(bytes: bytes(offset + 1, length), encoding: .isoLatin1) ?? ""
         }
 
@@ -405,6 +429,8 @@ enum BlockType {
     static let header: UInt32 = 2
     static let data: UInt32 = 8
     static let list: UInt32 = 16
+    /// Long-name disks only: a comment that did not fit beside its entry's name.
+    static let comment: UInt32 = 64
 }
 
 /// Secondary types (the last longword of a header block).
@@ -417,9 +443,12 @@ enum SecondaryType {
     static let hardLinkFile: Int32 = -4
 }
 
-/// Byte offsets inside a 512-byte block (ADF FAQ, Laurent Clévy).
+/// Byte offsets inside a 512-byte block (ADF FAQ, Laurent Clévy; for the long-name
+/// layout, "DCFS and LNFS Low Level Data Structures", Olaf Barthel, AmigaOS wiki).
 enum Offset {
     static let type = 0x00
+    /// Comment blocks: the header block of the entry the comment belongs to.
+    static let headerKey = 0x08
     /// File header and extension blocks: how many data pointers this table holds.
     static let highSeq = 0x08
     /// OFS data blocks: bytes of data in this block.
@@ -437,4 +466,13 @@ enum Offset {
     static let hashChain = 0x1F0
     static let `extension` = 0x1F8
     static let secondaryType = 0x1FC
+
+    // The long-name layout (DOS\6, DOS\7), entries only: name and comment share one
+    // field and the date moves down. Everything else stays where it is.
+    static let nameAndComment = 0x148
+    static let nameAndCommentSize = 112
+    static let commentBlock = 0x1B8
+    static let longNameDate = 0x1C4
+    /// The text inside a comment block.
+    static let commentBlockText = 0x18
 }

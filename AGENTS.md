@@ -7,9 +7,9 @@ on the label; an IFF picture shows on its own screen, an 8SVX sound plays. Open 
 ## Layout
 
 - `FloppeekCore`: format readers and what a preview says, Foundation only, so the
-  tests read exactly what the view draws. `ADFImage` reads OFS and FFS (DD up to 84
-  cylinders, HD) and never trusts a pointer: loops, out-of-disk blocks and bad
-  checksums become `ADFVolume.problems`, not crashes. `DiskPreview` decides DOS,
+  tests read exactly what the view draws. `ADFImage` reads OFS and FFS, long names
+  included (DD up to 84 cylinders, HD) and never trusts a pointer: loops, out-of-disk
+  blocks and bad checksums become `ADFVolume.problems`, not crashes. `DiskPreview` decides DOS,
   non-DOS or unreadable and builds the lines (`Listing`, AmigaDOS `List` style);
   `DiskPreview.label(for:)` reads the root block only, for thumbnails. `IFFForm` reads
   any FORM, `ILBMPicture` and `SVXSound` decode pictures and sounds, `AmigaFile` tells
@@ -47,7 +47,7 @@ qlmanage -p <file>                           # the preview, in a qlmanage window
 swift scripts/thumbnail.swift <file> <out.png> [side]   # the thumbnail, as the Finder asks for it
 scripts/release.sh --dry-run                 # test, build, sign, notarize, DMG; publishes nothing
 scripts/release.sh --publish                 # the same, then tag, GitHub Release, cask
-XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|demo|picture|hires|sound|guru|app]
+XDFTOOL=<xdftool> scripts/screenshots/shoot.sh [--only finder|work|long|demo|picture|hires|sound|guru|app]
 scripts/icons.sh                             # the icon's masters and the site's icons
 swift scripts/social.swift docs/social.png   # the share card, after icons and screenshots
 ```
@@ -108,8 +108,10 @@ Local builds are arm64 only; `--release` builds universal.
   the system monospaced font.
 - **A two-axis `ScrollView` centres content smaller than itself**: the content's
   minimum frame is the viewport (`GeometryReader`), aligned top-leading.
-- **DOS\6 and DOS\7 use another header layout** (blank names, 01-Jan-78 dates): they
-  are `.unsupported` until #9.
+- **DOS\6 and DOS\7 use another header layout** for entries, never for the root block:
+  name and comment share 112 bytes and the date moves down (read as the others: blank
+  names, 01-Jan-78). An empty comment there may be in a block of its own (type 64).
+  Reference: "DCFS and LNFS Low Level Data Structures" on wiki.amigaos.net.
 - **On macOS 27 the Finder ignores icon view options and a `.DS_Store` written into
   a local folder it has opened before**; a fresh volume's is honoured, so `shoot.sh`
   photographs the demo disks on a throwaway disk image (`scripts/screenshots/window.py`).

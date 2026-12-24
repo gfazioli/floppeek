@@ -60,7 +60,7 @@ struct ADFImageTests {
         }
     }
 
-    @Test(arguments: ["ofs", "ffs", "ffs-hd", "ffs-82cyl"])
+    @Test(arguments: ["ofs", "ffs", "ffs-hd", "ffs-82cyl", "lnfs-ofs", "lnfs-ffs"])
     func matchesXdftoolListing(disk: String) throws {
         let volume = try Self.image(disk).volume()
         let expected = try Self.listing(disk)
@@ -124,6 +124,127 @@ struct ADFImageTests {
         #expect(long.comment == "Not really a module")
         let file42 = try #require(entries.first { $0.name == "file42" })
         #expect(try image.contents(of: file42) == Self.pattern(500, seed: 2))
+    }
+
+    // MARK: Long file names (DOS\6, DOS\7)
+
+    static let longestName =
+        "A name of one hundred and seven characters, the longest that long file name disks of AmigaDOS can hold.text"
+    static let longestComment = "Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry."
+
+    /// The entry of a long-name fixture, and where its header block starts in the image.
+    static func longNameEntry(_ name: String, in data: Data) throws -> (entry: ADFEntry, base: Int) {
+        let volume = try ADFImage(data: data).volume()
+        let entry = try #require(volume.entries.first { $0.name == name })
+        return (entry, Int(entry.id) * 512)
+    }
+
+    @Test(arguments: [("lnfs-ofs", "OFS", 128), ("lnfs-ffs", "FFS", 122)])
+    func longNameVolume(disk: String, type: String, used: Int) throws {
+        let image = try Self.image(disk)
+        let volume = try image.volume()
+        #expect(volume.dosType.name == type + " LNFS")
+        #expect(volume.usedBlocks == used) // as xdftool info counts them
+        #expect(image.volumeName == "Floppeek Long \(type)")
+        #expect(Self.longestName.count == 107)
+        let entries = volume.flattened().map(\.entry)
+        let files = entries.filter { $0.name == Self.longestName }
+        #expect(files.map(\.size).sorted() == [69, 50_000])
+        let big = try #require(files.first { $0.size == 50_000 })
+        // Read through an extension block, whose layout does not change.
+        #expect(try image.contents(of: big) == Self.pattern(50_000, seed: 3))
+        #expect(big.comment == Self.longestComment)
+    }
+
+    /// Name and comment fit together up to 110 characters: 31 and 79 share the
+    /// header, 32 and 79 do not. The fixture has both, or it would test one path.
+    @Test func aCommentThatDoesNotFitHasItsOwnBlock() throws {
+        let data = try Data(contentsOf: Self.fixture("lnfs-ffs"))
+        let together = try Self.longNameEntry("Thirty-one characters of a name", in: data)
+        let apart = try Self.longNameEntry("Thirty-one characters of a name+", in: data)
+        let image = try ADFImage(data: data)
+        #expect(image.long(at: together.base + 0x1B8) == 0)
+        #expect(image.long(at: apart.base + 0x1B8) != 0)
+        #expect(together.entry.comment == Self.longestComment)
+        #expect(apart.entry.comment == Self.longestComment)
+    }
+
+    /// A pointer to anything that is not this entry's comment block is reported, and
+    /// the entry is still listed: past the disk, the root block, another entry's comment.
+    @Test func aLostCommentBlockIsAProblemNotAnError() throws {
+        let data = try Data(contentsOf: Self.fixture("lnfs-ffs"))
+        let name = "Thirty-one characters of a name+"
+        let (_, base) = try Self.longNameEntry(name, in: data)
+        let (_, empty) = try Self.longNameEntry("Empty", in: data)
+        let comment = try ADFImage(data: data).long(at: base + 0x1B8)
+        for (target, header, listed) in [(UInt32(0xFFFF_FFFF), base, name), (880, base, name), (comment, empty, "Empty")] {
+            var broken = data
+            broken.replaceSubrange(header + 0x1B8..<header + 0x1BC, with: withUnsafeBytes(of: target.bigEndian, Array.init))
+            let volume = try ADFImage(data: broken).volume()
+            let entry = try #require(volume.entries.first { $0.name == listed })
+            #expect(entry.comment.isEmpty)
+            #expect(volume.entries.count == 7)
+            #expect(volume.problems.contains("Block \(header / 512): its comment is not in block \(target)"))
+        }
+        // A comment block that does not add up is shown, and said to be wrong.
+        var altered = data
+        altered[Int(comment) * 512 + 0x19] = UInt8(ascii: "X")
+        let volume = try ADFImage(data: altered).volume()
+        #expect(volume.entries.first { $0.name == name }?.comment.hasPrefix("Xeventy") == true)
+        #expect(volume.problems == ["Comment block \(comment): bad checksum"])
+    }
+
+    /// Lengths past the field they are in stop at its end: the date after it, and the
+    /// next block, are never read as text.
+    @Test func longNameLengthsStayInTheirField() throws {
+        let data = try Data(contentsOf: Self.fixture("lnfs-ffs"))
+        let (entry, base) = try Self.longNameEntry("ReadMe", in: data)
+        var longName = data
+        longName[base + 0x148] = 255
+        let named = try #require(try ADFImage(data: longName).volume().entries.first { $0.id == entry.id })
+        #expect(named.name.count == 110)
+        #expect(named.comment.isEmpty)
+        #expect(named.date == entry.date)
+        var longComment = data
+        longComment[base + 0x148 + 1 + "ReadMe".count] = 255
+        let commented = try #require(try ADFImage(data: longComment).volume().entries.first { $0.id == entry.id })
+        #expect(commented.name == "ReadMe")
+        #expect(commented.comment.count == 110 - "ReadMe".count)
+    }
+
+    /// A long name is shown whole: it pushes the columns of its own row only.
+    @Test func longNamesAreListedWhole() throws {
+        let preview = try DiskPreview(url: Self.fixture("lnfs-ffs"))
+        #expect(preview.summary == "880K · FFS LNFS · DD · 122 of 1760 blocks used (7%)")
+        #expect(preview.note == nil)
+        let text = preview.lines.map(\.text)
+        #expect(text.contains(Self.longestName + "      69 ----rwed 31-Dec-99 23:59:59"))
+        #expect(text.contains("  " + Self.longestName + "   50000 ----rwed 29-Feb-92 12:00:00"))
+        #expect(text.contains("  : " + Self.longestComment))
+        #expect(text.contains("ReadMe" + String(repeating: " ", count: 31) + "69 ----rw-- 02-Jan-90 03:04:05"))
+    }
+
+    /// Random bytes in the blocks the listing reads (the root and every header and
+    /// comment block): whatever they say, the disk is listed, never crashed on.
+    @Test(arguments: ["ofs", "lnfs-ofs", "lnfs-ffs"])
+    func mutatedDisksNeverCrash(disk: String) throws {
+        let original = try Data(contentsOf: Self.fixture(disk))
+        let sound = try ADFImage(data: original)
+        let headers = try sound.volume().flattened().map { Int($0.entry.id) }
+        let comments = headers.map { Int(sound.long(at: $0 * 512 + 0x1B8)) }.filter { 2..<1760 ~= $0 }
+        let blocks = [880] + headers + comments
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<400 {
+            var data = original
+            for _ in 0..<Int.random(in: 1...12, using: &generator) {
+                let block = blocks.randomElement(using: &generator)!
+                data[block * 512 + Int.random(in: 0..<512, using: &generator)] = UInt8.random(in: 0...255, using: &generator)
+            }
+            let image = try ADFImage(data: data)
+            guard let volume = try? image.volume() else { continue } // the root block's type was hit
+            #expect(!Listing.lines(for: volume).isEmpty)
+            for (_, entry) in volume.flattened() { _ = try? image.contents(of: entry) }
+        }
     }
 
     // MARK: Not a DOS disk, not an ADF
@@ -236,18 +357,6 @@ struct ADFImageTests {
         #expect(volume.totalBlocks == 1760)
         #expect(volume.usedBlocks == 367)
         #expect(volume.problems.isEmpty)
-    }
-
-    /// Long names (DOS\7) are a different layout: say so, never list blank names.
-    @Test func longNameDisksAreUnsupported() throws {
-        var data = try Data(contentsOf: Self.fixture("ffs"))
-        data[3] = 7
-        let preview = try Self.preview(of: data)
-        guard case .unsupported(let what) = preview.content else { Issue.record("\(preview.content)"); return }
-        #expect(what == "long file names (FFS LNFS)")
-        #expect(preview.lines.isEmpty)
-        // The root block keeps its name where the other file systems do.
-        #expect(preview.label == "Floppeek FFS")
     }
 
     /// A long-name boot block with no root block is still a game disk.
