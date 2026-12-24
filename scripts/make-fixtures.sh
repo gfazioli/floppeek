@@ -11,7 +11,8 @@
 #   python3.13 -m venv .venv && .venv/bin/pip install amitools==0.9.1
 #   XDFTOOL=.venv/bin/xdftool scripts/make-fixtures.sh
 #
-# Writes Tests/FloppeekCoreTests/Fixtures/{ofs,ffs,ffs-hd,ndos}.adf and, beside
+# Writes Tests/FloppeekCoreTests/Fixtures/{ofs,ffs,ffs-hd,ffs-82cyl,lnfs-ofs,lnfs-ffs,ndos}.adf
+# and, beside
 # each DOS disk, xdftool's own listing (<name>.list.txt) for a human to compare.
 
 set -euo pipefail
@@ -93,6 +94,33 @@ D="$OUT/ffs-82cyl.adf"; fresh "$D"
 "$XDFTOOL" "$WORK/c82.hdf" create chs=82,2,11 + format "Floppeek 82" ffs + makedir Extra \
     + write "$WORK/readme" Extra/ReadMe + write "$WORK/keymap" Last + list > "${D%.adf}.list.txt"
 cp "$WORK/c82.hdf" "$D"
+
+# Long file names, OFS (DOS\6) and FFS (DOS\7). Name and comment share 112 bytes, two
+# of them lengths: up to 110 characters stay together, one more and the comment moves
+# to a block of its own. So: the longest name (107) with and without a comment, a pair
+# of exactly 110 and one of 111, a drawer whose comment moved, a Latin-1 name.
+C79="Seventy-nine characters, the longest comment that AmigaDOS keeps for one entry."
+N107="A name of one hundred and seven characters, the longest that long file name disks of AmigaDOS can hold.text"
+N31="Thirty-one characters of a name"
+[ "${#C79} ${#N107} ${#N31}" = "79 107 31" ] || { echo "make-fixtures.sh: ${#C79} ${#N107} ${#N31}, not 79 107 31" >&2; exit 1; }
+for v in 6:ofs:OFS 7:ffs:FFS; do
+    IFS=: read -r flags file name <<< "$v"
+    D="$OUT/lnfs-$file.adf"; fresh "$D"
+    LONG="A drawer with a name well past the old thirty characters"
+    "$XDFTOOL" "$D" create size=880K + format "Floppeek Long $name" "DOS$flags" \
+        + makedir "$LONG" + makedir "$LONG/Another drawer whose comment has a block of its own" \
+        + write "$WORK/big50k" "$LONG/$N107" \
+        + write "$WORK/readme" "$N107" \
+        + write "$WORK/small" "$N31" + write "$WORK/keymap" "$N31+" \
+        + write "$WORK/readme" "Übersicht der längsten Dateinamen auf dieser Diskette" \
+        + write "$WORK/readme" ReadMe + write "$WORK/empty" Empty \
+        + comment "$LONG/$N107" "$C79" + comment "$N31" "$C79" + comment "$N31+" "$C79" \
+        + comment "$LONG/Another drawer whose comment has a block of its own" "$C79" \
+        + comment ReadMe "Read me first" + protect ReadMe rw \
+        + time ReadMe "02.01.1990 03:04:05" + time "$N107" "31.12.1999 23:59:59" \
+        + time "$LONG/$N107" "29.02.1992 12:00:00"
+    "$XDFTOOL" "$D" list > "${D%.adf}.list.txt"
+done
 
 # Not a DOS disk: a boot block without "DOS". Most game disks are not this: they
 # carry a DOS boot block (Kickstart boots nothing else) and no root block, which

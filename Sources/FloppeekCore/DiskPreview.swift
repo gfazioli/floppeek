@@ -17,15 +17,11 @@ public struct DiskPreview: Sendable {
         /// demo disks are this with a DOS boot block (Kickstart boots nothing else)
         /// and a loader of their own; a disk whose root block is lost looks the same.
         case noFileSystem(dosBootBlock: Bool, bootable: Bool)
-        /// A file system variant Floppeek does not read yet.
-        case unsupported(String)
     }
 
     public let fileName: String
     public let density: Density
     public let content: Content
-    /// The root block's name, when there is a root block (long-name disks too).
-    private let volumeName: String?
     /// One line in the manner of AmigaDOS `Info`: "880K · OFS · DD · 125 of 1760 blocks used (7%)".
     public let summary: String
     /// A sentence under the summary when the listing needs explaining.
@@ -37,11 +33,8 @@ public struct DiskPreview: Sendable {
         let image = try ADFImage(contentsOf: url)
         fileName = url.lastPathComponent
         density = image.density
-        volumeName = image.volumeName
         do {
             content = .dos(try image.volume())
-        } catch ADFError.unsupported(let what) {
-            content = .unsupported(what)
         } catch {
             // `.notDOS`, or `.badBlock` for the root block: either way no file system.
             // Kickstart boots only a DOS boot block, whatever the checksum of another.
@@ -67,16 +60,12 @@ public struct DiskPreview: Sendable {
                 ? "No AmigaDOS file system: a game or demo with its own loader, or a disk whose root block is lost. Boot block:"
                 : "Not an AmigaDOS disk: its boot block does not say DOS. Boot block:"
             lines = Listing.hexDump(image.bootBlock)
-        case .unsupported(let what):
-            summary = [size, image.dosType?.name ?? "DOS", density.rawValue].joined(separator: " · ")
-            note = "Floppeek does not read disks with \(what) yet."
-            lines = []
         }
     }
 
     /// The name on the floppy's label: the volume name, or the file name without its extension.
     public var label: String {
-        if let volumeName, !volumeName.isEmpty { return volumeName.printable }
+        if case .dos(let volume) = content, !volume.name.isEmpty { return volume.name.printable }
         return (fileName as NSString).deletingPathExtension.printable
     }
 

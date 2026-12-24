@@ -3,6 +3,18 @@
 Each release's notes are its section here: `scripts/release.sh` publishes the
 section under the version it releases.
 
+## 0.3.0
+
+Disks with long file names.
+
+- **DOS\6 and DOS\7.** Disks formatted with long file names (AmigaOS 3.1.4 and later)
+  now open like any other: names of up to 107 characters, with sizes, protection bits,
+  dates and comments. Until now Floppeek only said it could not read them.
+- **Names are never cut.** A long name is shown whole, and the window scrolls sideways
+  when a line needs it.
+- **Damaged ones too.** A long-name disk with something wrong on it still lists what can
+  be read, with the problems underneath.
+
 ## 0.2.0
 
 Amiga pictures and sounds, as well as disks.

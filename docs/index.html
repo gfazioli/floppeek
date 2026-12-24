@@ -76,6 +76,8 @@
 
         /* ---------- Screens ---------- */
         .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 36px; align-items: start; }
+        /* an odd last one sits in the middle of the two columns, not alone on the left */
+        @media (min-width: 1000px) { .screens > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 18px); } }
         figure.window { margin: 0; }
         figure.window figcaption { padding: 12px 16px; background: var(--white); color: var(--black); border-top: 3px solid var(--black); font-size: 16px; }
 
@@ -318,7 +320,7 @@
                     <h3>A disk opens as a Workbench window</h3>
                     <p>Every drawer and file, with sizes, protection bits, dates and comments, the way AmigaDOS <code>List</code> prints them, and how full the disk is.</p>
                     <ul class="tags" aria-label="Disks it reads">
-                        <li>OFS</li><li>FFS</li><li>double density</li><li>high density</li><li>boot blocks</li>
+                        <li>OFS</li><li>FFS</li><li>long file names</li><li>double density</li><li>high density</li><li>boot blocks</li>
                     </ul>
                 </div>
                 <figure class="window shot">
@@ -427,7 +429,7 @@
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">OFS · FFS · DD · HD</span><span class="drag"></span><span class="gadget depth"></span></div>
-                    <div class="window-body"><p>The Old and the Fast File System, double and high density disks, and dumps of up to 84 cylinders.</p></div>
+                    <div class="window-body"><p>The Old and the Fast File System, with file names of up to 107 characters on the disks of AmigaOS 3.1.4 and later. Double and high density, and dumps of up to 84 cylinders.</p></div>
                 </div>
                 <div class="window">
                     <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">By its contents</span><span class="drag"></span><span class="gadget depth"></span></div>
@@ -481,6 +483,13 @@
                         <img src="screenshots/preview-guru.png" alt="The preview of a broken picture: a red Guru Meditation alert with its number, over a Workbench window listing the file's chunks, the one at fault in orange" width="1500" height="1094" loading="lazy">
                     </div>
                     <figcaption>A broken picture: a Guru Meditation over its chunks.</figcaption>
+                </figure>
+                <figure class="window shot">
+                    <div class="window-title" aria-hidden="true"><span class="gadget close"></span><span class="label">Long Names.adf</span><span class="drag"></span><span class="gadget depth"></span></div>
+                    <div class="window-body">
+                        <img src="screenshots/preview-long-names.png" alt="The preview of a disk with long file names: names of more than thirty characters shown whole, each with its size, protection bits, date and comment" width="1500" height="1094" loading="lazy">
+                    </div>
+                    <figcaption>Long file names, whole, on an AmigaOS 3.1.4 disk.</figcaption>
                 </figure>
             </div>
         </section>

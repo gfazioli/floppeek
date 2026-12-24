@@ -75,6 +75,26 @@ D="$OUT/Archive HD.adf"; fresh "$D"
     + write "$WORK/arc" Backups/Projects.lha + write "$WORK/readme" ReadMe \
     + time Backups/Projects.lha "01.03.1995 08:00:00" + time ReadMe "01.03.1995 08:00:05" + time Backups "01.03.1995 07:59:00"
 
+# Long file names (DOS\7), so dates an AmigaOS 3.1.4 could have written.
+D="$OUT/Long Names.adf"; fresh "$D"
+NOTES="Letters and notes from the attic"; MUSIC="Music I still have to finish"
+"$XDFTOOL" "$D" create size=880K + format "Long Names" DOS7 + makedir "$NOTES" + makedir "$MUSIC" \
+    + write "$WORK/readme" "$NOTES/To whoever finds this floppy disk.txt" \
+    + write "$WORK/startup" "$NOTES/Shopping list, do not lose it again.txt" \
+    + write "$WORK/mod1" "$MUSIC/mod.the one with the endless bass line" \
+    + write "$WORK/mod3" "$MUSIC/mod.final version, really final, take 7" \
+    + write "$WORK/pic2" "The sunset from the harbour, second try.iff" \
+    + write "$WORK/readme" ReadMe \
+    + comment "$NOTES/Shopping list, do not lose it again.txt" "Lost it again, this is the copy" \
+    + comment "$MUSIC/mod.the one with the endless bass line" "Sixteen bars so far. It needs an ending, a title and a drummer" \
+    + protect ReadMe rw \
+    + time "$NOTES/To whoever finds this floppy disk.txt" "14.02.2021 18:20:00" \
+    + time "$NOTES/Shopping list, do not lose it again.txt" "03.05.2023 09:12:30" \
+    + time "$MUSIC/mod.the one with the endless bass line" "19.10.2024 23:48:10" \
+    + time "$MUSIC/mod.final version, really final, take 7" "20.10.2024 03:15:42" \
+    + time "The sunset from the harbour, second try.iff" "21.06.2022 21:04:00" \
+    + time ReadMe "14.02.2021 18:00:00" + time "$NOTES" "14.02.2021 18:19:00" + time "$MUSIC" "19.10.2024 23:40:00"
+
 # A demo with its own loader: a DOS boot block (Kickstart boots nothing else), a
 # message in it, a valid checksum, no root block. The label shows the file's name.
 D="$OUT/Starfield Demo.adf"; fresh "$D"
