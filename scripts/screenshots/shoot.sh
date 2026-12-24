@@ -28,7 +28,8 @@ ONLY="${2:-}"; [ "${1:-}" = --only ] || ONLY=""
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 mkdir -p "$OUT"
 
-# Which build answers: the one pluginkit names is the one the captures show.
+# Which build answers: the one pluginkit names, except that the thumbnail agent can
+# still run an older copy (AGENTS.md, Traps), so the Finder shot checks that too.
 APP=""
 for part in Preview Thumbnail; do
     line=$(pluginkit -m -v -i "com.gfazioli.Floppeek.$part" | head -1)
@@ -77,9 +78,11 @@ if want finder; then
     WID=$(osascript -e 'tell application "Finder" to open disk "Amiga Files"' \
                     -e 'tell application "Finder" to return id of front window')
     settle Finder "$OUT/finder.png" "Amiga Files"   # the thumbnails arrive one by one
+    OTHER=$(ps -axo command= | grep '/FloppeekThumbnail.appex/Contents/MacOS/[F]loppeekThumbnail' | grep -vF "$APP/Contents/" || true)
     osascript -e "tell application \"Finder\" to close window id $WID"
     hdiutil detach "$VOLUME" -quiet
     trap - EXIT
+    [ -z "$OTHER" ] || { echo "shoot.sh: the icons came from another build, not $APP: ${OTHER%% -*}" >&2; exit 1; }
 fi
 
 # qlmanage titles its window "[DEBUG] <file>": the capture is cropped to the preview
