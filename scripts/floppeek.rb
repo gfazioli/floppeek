@@ -6,7 +6,7 @@ cask "floppeek" do
 
   url "https://github.com/gfazioli/floppeek/releases/download/v#{version}/Floppeek-#{version}.dmg"
   name "Floppeek"
-  desc "Quick Look previews and thumbnails for Amiga disk images"
+  desc "Quick Look previews and thumbnails for Amiga disks, pictures and sounds"
   homepage "https://gfazioli.github.io/floppeek/"
 
   livecheck do
