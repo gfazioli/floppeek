@@ -127,12 +127,13 @@ Local builds are arm64 only; `--release` builds universal.
   launchd kept that bootstrap ("Attempt to re-bootstrap service from different path"):
   every thumbnail request hung, generic icons in the Finder. Registering another build
   and killing the extension is not enough: launchd keeps the path for the process of
-  `com.apple.quicklook.ThumbnailsAgent`, so it should go when that agent restarts (log
-  out and in; inferred, not tried yet). Unregistering the old copy (`lsregister -u`)
-  makes the extension crash until that copy is registered again. So the worktree goes
-  last: register `main`'s build, log out and in, draw an icon with
-  `scripts/thumbnail.swift`, and remove it once `pgrep -fl FloppeekThumbnail` names
-  `main`'s copy.
+  `com.apple.quicklook.ThumbnailsAgent`. A reboot frees it (macOS 27, 2026-12-25);
+  logging out and in alone has not been tried. Unregistering the old copy
+  (`lsregister -u`) makes the extension crash until that copy is registered again. So
+  the worktree goes last: restart the Mac, register `main`'s build before anything draws
+  an icon (`scripts/bundle.sh --register` in the `main` checkout: the first copy
+  launched is the one kept), draw one with `scripts/thumbnail.swift` (type 2), and
+  remove the worktree once `pgrep -fl FloppeekThumbnail` names `main`'s copy.
 - **`qlmanage -p` titles its window `[DEBUG] <file>`**: preview shots are cropped
   inside the frame.
 
